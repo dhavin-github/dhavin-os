@@ -40,3 +40,14 @@ date and optional time, independent of the UTC creation instant.
 A01–04 and A07, plus full A09–11, need later modules. A physical S23 cold launch,
 upgrade and recovery drill are separate release checks. No model benchmark is
 implied by passing parser tests.
+
+## Starting memory checks
+
+- A fresh profile starts empty. Existing sample history stays in its original
+  database and is reachable through the demo. Prevent cross-profile restores.
+- Keep drafts in memory until review. Blank answers and deselected items create
+  no records. Treat pasted text as inert. Never infer tasks, goals or activity.
+- Confirm the selected fields in one transaction. Reject a stale review if
+  another tab saves first. Retrying the same operation must not duplicate data.
+- Verify the greeting, context retrieval, correction, history search, review
+  cancellation, narrow-screen layout, offline reload and encrypted round trip.

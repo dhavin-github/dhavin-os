@@ -9,7 +9,7 @@ async function command(p: Page, text: string) {
   await input.press("Enter");
 }
 async function landing(p: Page) {
-  await p.goto("/");
+  await p.goto("/?demo=1");
   await expect(p.locator(".entry")).toHaveCount(3);
 }
 test("keyboard capture, unsupported requests, undo and correction evidence", async ({
@@ -183,7 +183,7 @@ test("a browser process restart retains the shell and journal offline", async ({
       offline,
       executablePath: process.env.CHROMIUM_PATH,
     });
-  const url = "http://127.0.0.1:4181/";
+  const url = "http://127.0.0.1:4181/?demo=1";
   const original = await launch(false);
   try {
     const page = await original.newPage();
@@ -207,3 +207,48 @@ test("a browser process restart retains the shell and journal offline", async ({
     await reopened.close();
   }
 });
+
+test('review starting context, skip an item, then retrieve it offline',async({page,context})=>{
+ await page.setViewportSize({width:360,height:800})
+ await page.goto('/')
+ await page.evaluate(async()=>{await navigator.serviceWorker.ready})
+ await button(page,'Set up memory').click()
+ await page.getByLabel('Preferred name').fill('River')
+ await page.getByLabel('Current focus').fill('Bird photography')
+ await page.getByLabel('Background notes').fill('Schedule a walk tomorrow.\nDid push yesterday')
+ await button(page,'Review entries').click()
+ await page.getByRole('checkbox',{name:/Current focus/}).uncheck()
+ await button(page,'Save 2 entries').click()
+ await expect(page.getByText('River',{exact:true})).toBeVisible()
+ await expect(page.getByText('Bird photography')).toHaveCount(0)
+ await button(page,'Today').click()
+ await expect(page.locator('h1')).toContainText('River')
+ await expect(page.locator('.entry')).toHaveCount(0)
+ await context.setOffline(true)
+ await page.reload()
+ await button(page,'History').click()
+ await page.getByLabel('Search entries').fill('walk tomorrow')
+ await expect(page.locator('.entry')).toHaveCount(1)
+ await expect(page.locator('.entry strong')).toHaveText('Context')
+ await page.locator('.entry').click()
+ await button(page,'Edit entry').click()
+ await page.getByLabel('Details').fill('Edited notes')
+ await button(page,'Save changes').click()
+ await button(page,'Memory').click()
+ await expect(page.getByText('Edited notes')).toBeVisible()
+ await context.setOffline(false)
+ await landing(page)
+ await expect(page.locator('h1')).not.toContainText('River')
+ await page.goto('/')
+ await expect(page.locator('h1')).toContainText('River')
+})
+test('discarding a review leaves the profile empty',async({page})=>{
+ await page.goto('/')
+ await button(page,'Set up memory').click()
+ await page.getByLabel('Preferred name').fill('Sky')
+ await button(page,'Review entries').click()
+ await button(page,'Close').click()
+ await page.reload()
+ await button(page,'History').click()
+ await expect(page.getByText(/No matching records/)).toBeVisible()
+})
