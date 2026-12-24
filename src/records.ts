@@ -88,6 +88,7 @@ export function interpret(input: string, now = new Date()): Draft | null {
       clean,
     );
   if (workout) {
+    if (workout[2] && Number(workout[2]) === 0) return null;
     const type = workout[1].toLowerCase();
     const yesterday = workout[3]?.toLowerCase() === " yesterday";
     const title = type.startsWith("run")

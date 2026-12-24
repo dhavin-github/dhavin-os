@@ -119,3 +119,48 @@ it("authenticates, validates and restores without overwriting concurrent writes"
   await restore(backup, snapshotKey(await list()));
   expect(await list()).toEqual([row]);
 });
+it("rejects a preference changing topics through an edit", async () => {
+  const previous = await write(
+    command(interpret("I prefer morning workouts")!),
+  );
+  await expect(
+    write({
+      ...command({ ...previous.data, topic: "Meals" }),
+      source: "Correction",
+      previous,
+    }),
+  ).rejects.toThrow();
+  expect(await list()).toEqual([previous]);
+});
+it.each(["0", "00", "000"])("rejects an explicit %s minute workout", (n) => {
+  expect(interpret("Did push for " + n + " minutes")).toBeNull();
+});
+it("rolls back a restore when storage fails after clearing", async () => {
+  const existing = await write(command());
+  const incoming = { ...existing, op: uuid(), id: uuid() };
+  const fail = () => {
+    throw Error("Storage full");
+  };
+  db.revisions.hook("creating", fail);
+  try {
+    const backup = validate(JSON.parse(readable([incoming])));
+    await expect(restore(backup, snapshotKey([existing]))).rejects.toThrow(
+      "Storage full",
+    );
+    expect(await list()).toEqual([existing]);
+  } finally {
+    db.revisions.hook("creating").unsubscribe(fail);
+  }
+});
+it("rejects a backup that substitutes an unrelated payload on undo", async () => {
+  const previous = await write(command());
+  const undo = await write({ ...command(), previous, source: "Undo" });
+  expect(validate(JSON.parse(readable([undo, previous]))).rows).toHaveLength(2);
+  expect(() =>
+    validate(
+      JSON.parse(
+        readable([previous, { ...undo, data: { ...note, text: "Other" } }]),
+      ),
+    ),
+  ).toThrow();
+});

@@ -54,7 +54,7 @@ export async function encrypt(rows: Row[], password: string) {
   const data = encoder.encode(readable(rows));
   if (data.length > maxBytes * 0.74)
     throw Error(
-      "This dataset exceeds the current backup limit. Use readable export.",
+      "Backup too large. Keep this database intact. JSON can be inspected but cannot be restored here.",
     );
   const cipher = await crypto.subtle.encrypt(
     { name: "AES-GCM", iv },
@@ -72,19 +72,26 @@ export function validate(value: unknown) {
   const backup = plain.parse(value);
   const ops = new Set<string>();
   const heads = new Map<string, Row>();
+  const preceding = new Map<string, Row>();
   for (const r of [...backup.rows].sort((a, b) => a.rev - b.rev)) {
     const last = heads.get(r.id);
+    // A first undo hides the original. Later undos must restore the prior payload.
+    const undoTarget = preceding.get(r.id) ?? last;
     if (
+      (r.source === "Undo" &&
+        JSON.stringify(undoTarget?.data) !== JSON.stringify(r.data)) ||
       ops.has(r.op) ||
       r.rev !== (last?.rev ?? 0) + 1 ||
       !!last !== ["Correction", "Undo"].includes(r.source) ||
       (last &&
         (!last.active ||
           last.created !== r.created ||
-          last.data.kind !== r.data.kind)) ||
+          last.data.kind !== r.data.kind ||
+          last.data.topic !== r.data.topic)) ||
       r.active === (r.source === "Undo" && r.rev === 2)
     )
       throw Error("Broken revision history.");
+    if (last) preceding.set(r.id, last);
     heads.set(r.id, r);
     ops.add(r.op);
   }

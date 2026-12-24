@@ -56,7 +56,8 @@ export function write(command: Write, store = db) {
       if (
         !last?.active ||
         last.op !== previous.op ||
-        last.data.kind !== data.kind
+        last.data.kind !== data.kind ||
+        last.data.topic !== data.topic
       )
         throw Error(
           "This entry has changed. Open the latest version and try again.",
