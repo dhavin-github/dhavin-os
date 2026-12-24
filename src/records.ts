@@ -1,0 +1,128 @@
+import { z } from "zod";
+
+export const zone = "Asia/Kolkata";
+const clock = new Intl.DateTimeFormat("sv-SE", {
+  timeZone: zone,
+  year: "numeric",
+  month: "2-digit",
+  day: "2-digit",
+  hour: "2-digit",
+  minute: "2-digit",
+  hourCycle: "h23",
+});
+export const local = (date = new Date()) => clock.format(date).split(" ");
+export const dayOffset = (day: string, amount: number) => {
+  const date = new Date(day + "T12:00Z");
+  date.setUTCDate(date.getUTCDate() + amount);
+  return date.toISOString().slice(0, 10);
+};
+export function formatDate(
+  day: string,
+  opts: Intl.DateTimeFormatOptions = {
+    day: "numeric",
+    month: "short",
+    year: "numeric",
+  },
+) {
+  return new Date(day + "T12:00Z").toLocaleDateString("en-GB", {
+    ...opts,
+    timeZone: "UTC",
+  });
+}
+export const kinds = ["Note", "Workout", "Reflection", "Preference"] as const;
+export type Kind = (typeof kinds)[number];
+export const draftSchema = z
+  .strictObject({
+    kind: z.enum(kinds),
+    text: z.string().trim().min(1).max(8000),
+    topic: z.string().trim().max(80),
+    day: z.iso.date(),
+    time: z
+      .string()
+      .regex(/^([01]\d|2[0-3]):[0-5]\d$/)
+      .nullable(),
+  })
+  .refine(
+    (d) =>
+      d.day >= "1900-01-01" && (d.kind === "Preference" ? !!d.topic : !d.topic),
+  );
+export type Draft = z.infer<typeof draftSchema>;
+export const rowSchema = z.strictObject({
+  id: z.uuid(),
+  op: z.uuid(),
+  rev: z.int().positive(),
+  created: z.iso.datetime(),
+  updated: z.iso.datetime(),
+  source: z.enum(["Sample", "Manual", "Command", "Correction", "Undo"]),
+  original: z.string().trim().min(1).max(8100),
+  active: z.boolean(),
+  data: draftSchema,
+});
+export type Row = z.infer<typeof rowSchema>;
+export function latest(rows: Row[]) {
+  const heads = new Map<string, Row>();
+  for (const r of rows)
+    if (r.rev > (heads.get(r.id)?.rev ?? 0)) heads.set(r.id, r);
+  return [...heads.values()]
+    .filter((r) => r.active)
+    .sort(
+      (a, b) =>
+        b.data.day.localeCompare(a.data.day) ||
+        (b.data.time ?? "").localeCompare(a.data.time ?? "") ||
+        b.created.localeCompare(a.created) ||
+        b.id.localeCompare(a.id),
+    );
+}
+export function sameTopic(a: Draft, b: Draft) {
+  return (
+    a.kind === "Preference" &&
+    b.kind === "Preference" &&
+    a.topic.toLowerCase() === b.topic.toLowerCase()
+  );
+}
+export function interpret(input: string, now = new Date()): Draft | null {
+  const [day, time] = local(now);
+  const clean = input.trim().replace(/[.!]$/, "");
+  const workout =
+    /^(?:I )?(?:did|completed|finished|logged) (?:a )?(push|pull|legs|run|running)(?: (?:workout|session))?(?: (?:for )?(\d{1,3}) (?:min|minutes?))?( yesterday| today)?$/i.exec(
+      clean,
+    );
+  if (workout) {
+    const type = workout[1].toLowerCase();
+    const yesterday = workout[3]?.toLowerCase() === " yesterday";
+    const title = type.startsWith("run")
+      ? "Run"
+      : type[0].toUpperCase() + type.slice(1) + " workout";
+    return {
+      kind: "Workout",
+      topic: "",
+      text: title + (workout[2] ? " · " + Number(workout[2]) + " min" : ""),
+      day: yesterday ? dayOffset(day, -1) : day,
+      time: yesterday ? null : time,
+    };
+  }
+  const pref =
+    /^I prefer (?:(morning|evening|afternoon) workouts|working out in the (morning|evening|afternoon))$/i.exec(
+      clean,
+    );
+  if (pref)
+    return {
+      kind: "Preference",
+      topic: "Workout time",
+      text: (pref[1] || pref[2]).toLowerCase(),
+      day,
+      time,
+    };
+  const literal = /^(note|reflection)( yesterday)?:\s*([\s\S]+)$/i.exec(
+    input.trim(),
+  );
+  if (literal && literal[3].trim())
+    return {
+      kind: literal[1].toLowerCase() === "note" ? "Note" : "Reflection",
+      text: literal[3].trim(),
+      topic: "",
+      day: literal[2] ? dayOffset(day, -1) : day,
+      time: literal[2] ? null : time,
+    };
+  return null;
+}
