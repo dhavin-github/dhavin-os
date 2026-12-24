@@ -895,3 +895,121 @@ summary {
     transition: none !important;
   }
 }
+.Context {
+  color: #285744;
+  --tint: #e4f0e6;
+}
+.welcome h1 {
+  overflow-wrap: anywhere;
+}
+.startCard {
+  margin-top: 25px;
+  border: 1px solid #d4e0d1;
+  border-radius: 20px;
+  background: #edf2e9;
+  padding: 24px 28px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 24px;
+}
+.startCard h2 {
+  font-size: 25px;
+  margin-bottom: 7px;
+}
+.startCard p {
+  font-size: 15px;
+  max-width: 450px;
+  color: #465548;
+}
+.startCard > div + div,
+.setupActions {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  flex-shrink: 0;
+}
+.switchProfile {
+  display: inline-flex;
+  min-height: 44px;
+  align-items: center;
+  color: var(--forest);
+  font-size: 14px;
+  font-weight: 600;
+  text-underline-offset: 4px;
+}
+.setup .fine {
+  margin-top: 8px;
+  font-size: 14px;
+}
+.setup textarea {
+  resize: vertical;
+}
+.setupActions {
+  position: sticky;
+  bottom: -30px;
+  background: var(--paper);
+  padding: 16px 0;
+  justify-content: flex-end;
+}
+.setupActions .primary {
+  flex: 1;
+}
+.reviewItem {
+  display: flex;
+  align-items: flex-start;
+  gap: 14px;
+  padding: 14px;
+  background: var(--soft);
+  border-radius: 12px;
+}
+.reviewItem span {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  font-weight: 400;
+  line-height: 1.5;
+}
+.reviewItem strong {
+  display: block;
+  margin-bottom: 4px;
+  color: var(--forest);
+}
+.reviewItem input {
+  margin: 2px 0;
+  width: 20px;
+  min-height: 20px;
+  flex-shrink: 0;
+  accent-color: var(--forest);
+}
+@media (max-width: 760px) {
+  .startCard {
+    align-items: flex-start;
+    flex-direction: column;
+    padding: 18px;
+    gap: 12px;
+    margin-top: 18px;
+  }
+  .startCard h2 {
+    font-size: 22px;
+  }
+  .startCard > div + div {
+    gap: 12px;
+    flex-wrap: wrap;
+  }
+  .startCard .primary {
+    padding: 0 13px;
+  }
+  .setupActions {
+    bottom: -22px;
+  }
+}
+.setupActions {
+  flex-wrap: wrap;
+}
+.setupActions [role="alert"] {
+  flex-basis: 100%;
+  margin-top: 0;
+}
+.setup :is(input, textarea) {
+  scroll-margin-block-end: 96px;
+}

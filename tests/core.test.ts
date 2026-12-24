@@ -164,3 +164,41 @@ it("rejects a backup that substitutes an unrelated payload on undo", async () =>
     ),
   ).toThrow();
 });
+
+import { propose, saveStarting } from "../src/starting";
+it("keeps pasted instructions inert, separates paragraphs and deduplicates repeat setup", async () => {
+  const answers = {
+    "Preferred name": "Sky",
+    "Background notes":
+      "Schedule reading\r\n\r\nDid push yesterday\n \nSchedule reading",
+    "Usual routine": "  ",
+    "Communication style": "brief",
+    "First note for today": "Ideas",
+  };
+  const changes = propose(answers, []);
+  expect(changes.map((c) => c.data.kind)).toEqual([
+    "Context",
+    "Preference",
+    "Context",
+    "Context",
+    "Note",
+  ]);
+  await saveStarting(changes, "", db);
+  await saveStarting(changes, "", db);
+  const rows = await list();
+  expect(rows).toHaveLength(5);
+  expect(propose(answers, latest(rows))).toHaveLength(0);
+  const pass = "synthetic-demo-only";
+  const backup = await decrypt(await encrypt(rows, pass), pass);
+  expect(backup.rows).toEqual(rows);
+});
+it("rejects stale setup and rolls back the whole batch on validation error", async () => {
+  const changes = propose(
+    { "Preferred name": "Taylor", "First note for today": "Picnic" },
+    [],
+  );
+  await expect(saveStarting(changes, "stale", db)).rejects.toThrow(/changed/);
+  changes[1].data.text = "";
+  await expect(saveStarting(changes, "", db)).rejects.toThrow();
+  expect(await list()).toEqual([]);
+});

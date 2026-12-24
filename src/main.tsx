@@ -21,6 +21,7 @@ import {
 import {
   formatDate,
   interpret,
+  recordKinds,
   kinds,
   latest,
   local,
@@ -31,18 +32,22 @@ import {
 import {
   db,
   startDemo,
+  profile,
   uuid,
   write,
   PreferenceReview,
   type Write,
 } from "./store";
 import { Details, Editor, EntryList, Icon, Modal, describe } from "./controls";
+import Setup from "./Setup";
 import Recovery from "./Recovery";
 import "./styles.css";
 
+const demo = new URLSearchParams(window.location.search).get("demo") === "1";
+const store = demo ? db : profile;
 type Page = "Today" | "History" | "Memory";
 type View =
-  | { type: "help" | "settings" }
+  | { type: "help" | "settings" | "setup" }
   | { type: "entry"; row: Row }
   | { type: "edit"; data: Draft; previous?: Row };
 const nav = [
@@ -58,7 +63,8 @@ const commands = [
   "I prefer evening workouts",
 ];
 function App() {
-  const rows = useLiveQuery(() => db.revisions.toArray()) ?? [];
+  const loaded = useLiveQuery(() => store.revisions.toArray());
+  const rows = loaded ?? [];
   const entries = useMemo(() => latest(rows), [rows]);
   const [page, go] = useState<Page>("Today");
   const [text, setText] = useState("");
@@ -78,7 +84,22 @@ function App() {
   const [today, clock] = local(date);
   const hour = Number(clock.slice(0, 2));
   const greeting = hour < 12 ? "morning" : hour < 17 ? "afternoon" : "evening";
-  const todayRows = entries.filter((r) => r.data.day === today);
+  const todayRows = entries.filter(
+    (r) => r.data.day === today && r.data.kind !== "Context",
+  );
+  const context = entries.filter((r) => r.data.kind === "Context");
+  const name = context.find((r) => r.data.topic === "Preferred name")?.data
+    .text;
+  const setupButton = (
+    <button className="primary" onClick={() => setView({ type: "setup" })}>
+      {context.length ? "Add context" : "Set up memory"}
+    </button>
+  );
+  const profileLink = (
+    <a className="switchProfile" href={demo ? "/" : "/?demo=1"}>
+      {demo ? "Return to my profile" : "Explore demo"}
+    </a>
+  );
   useEffect(() => {
     const sync = () => {
       refresh(new Date());
@@ -127,7 +148,7 @@ function App() {
     lock(true);
     warn("");
     try {
-      const row = await write(cmd);
+      const row = await write(cmd, store);
       if (
         page === "Today" &&
         (cmd.source === "Manual" || cmd.source === "Command")
@@ -194,14 +215,22 @@ function App() {
   const topics = Array.from(
     new Set(prefs.map((r) => r.data.topic.toLowerCase())),
   );
+  if (!loaded)
+    return (
+      <main>
+        <p role="status">Opening local records…</p>
+      </main>
+    );
   const title =
-    view?.type === "entry"
-      ? view.row.data.kind
-      : view?.type === "edit"
-        ? (view.previous ? "Edit " : "New ") + view.data.kind.toLowerCase()
-        : view?.type === "help"
-          ? "Capture guide"
-          : "Data & privacy";
+    view?.type === "setup"
+      ? "Starting memory"
+      : view?.type === "entry"
+        ? view.row.data.kind
+        : view?.type === "edit"
+          ? (view.previous ? "Edit " : "New ") + view.data.kind.toLowerCase()
+          : view?.type === "help"
+            ? "Capture guide"
+            : "Data & privacy";
   return (
     <>
       <header>
@@ -256,7 +285,10 @@ function App() {
                   month: "long",
                 })}
               </p>
-              <h1>Good {greeting}.</h1>
+              <h1>
+                Good {greeting}
+                {name ? ", " + name : ""}.
+              </h1>
             </div>
             <section className="composer" aria-label="Capture">
               <div className="typing">
@@ -322,6 +354,21 @@ function App() {
                 </div>
               )}
             </section>
+            {!demo && !context.length && (
+              <section className="startCard">
+                <div>
+                  <h2>What should I remember?</h2>
+                  <p>
+                    Start with a few prompts or paste your notes. Review each
+                    item before saving.
+                  </p>
+                </div>
+                <div>
+                  {setupButton}
+                  {profileLink}
+                </div>
+              </section>
+            )}
             <div className="sectionHead">
               <h2>Today’s log</h2>
               <button onClick={() => change("History")}>
@@ -363,7 +410,7 @@ function App() {
                     onChange={(e) => select(e.target.value as typeof filter)}
                   >
                     <option value="All">All types</option>
-                    {kinds.map((k) => (
+                    {recordKinds.map((k) => (
                       <option key={k}>{k}</option>
                     ))}
                   </select>
@@ -384,10 +431,25 @@ function App() {
               </>
             ) : (
               <>
-                <p>
-                  Reported preferences, grouped by topic. Select a record to
-                  inspect its source or correct it.
-                </p>
+                {!demo && (
+                  <>
+                    <div className="sectionHead">
+                      <h2>About you</h2>
+                      {setupButton}
+                    </div>
+                    <EntryList
+                      entries={context}
+                      showTopics
+                      today={today}
+                      open={open}
+                      empty="Add a little background or paste notes to get started."
+                    />
+                  </>
+                )}
+                <div className="sectionHead">
+                  <h2>Preferences</h2>
+                </div>
+                <p>Choose a record to inspect its source or correct it.</p>
                 <button
                   className="sub"
                   onClick={() => {
@@ -431,7 +493,13 @@ function App() {
           </>
         )}
         <footer>
-          Demo profile <span>·</span> Sample entries included <span>·</span> IST
+          {demo
+            ? "Demo profile · Sample entries included"
+            : "Local preview · Avoid sensitive data"}{" "}
+          <span>·</span> IST
+          {(demo || context.length > 0 || page !== "Today") && (
+            <div>{profileLink}</div>
+          )}
         </footer>
         {!view && error && <p role="alert">{error}</p>}
       </main>
@@ -495,13 +563,26 @@ function App() {
               </div>
               <p>
                 Press Enter to save or Shift + Enter for a new line. Use your
-                keyboard’s dictation button for voice input. Only use sample
-                data.
+                keyboard’s dictation button for voice input. Avoid sensitive
+                details in this preview.
               </p>
             </>
           )}
+          {view.type === "setup" && !demo && (
+            <Setup
+              rows={rows}
+              entries={entries}
+              done={() => {
+                close();
+                change("Memory");
+                notify({ message: "Starting entries saved" });
+              }}
+            />
+          )}
           {view.type === "settings" && (
             <Recovery
+              store={store}
+              demo={demo}
               rows={rows}
               done={() => {
                 close();
@@ -565,7 +646,7 @@ function App() {
 }
 
 const root = createRoot(document.getElementById("root")!);
-startDemo()
+(demo ? startDemo() : profile.open())
   .then(() => root.render(<App />))
   .catch(() =>
     root.render(

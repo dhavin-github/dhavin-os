@@ -17,7 +17,9 @@ export class Journal extends Dexie {
     this.version(1).stores({ revisions: "op,&[id+rev],id" });
   }
 }
+// Keep the original seeded database available only under the demo link.
 export const db = new Journal();
+export const profile = new Journal("dhavin-profile");
 export const uuid = () => crypto.randomUUID();
 export const snapshotKey = (rows: Row[]) =>
   rows
@@ -28,7 +30,7 @@ export type Write = {
   op: string;
   data: Draft;
   original: string;
-  source: "Manual" | "Command" | "Sample" | "Correction" | "Undo";
+  source: Row["source"];
   previous?: Row;
   confirmed?: string;
 };

@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { Download, LockKeyhole, Upload } from "lucide-react";
 import { decrypt, encrypt, maxBytes, readable, restore } from "./backup";
 import { latest, local, type Row } from "./records";
-import { snapshotKey } from "./store";
+import { snapshotKey, type Journal } from "./store";
 
 function download(data: string, extension: string) {
   const url = URL.createObjectURL(
@@ -16,9 +16,13 @@ function download(data: string, extension: string) {
 }
 export default function Recovery({
   rows,
+  store,
+  demo,
   done,
 }: {
   rows: Row[];
+  store: Journal;
+  demo: boolean;
   done: () => void;
 }) {
   const [pass, password] = useState("");
@@ -50,13 +54,18 @@ export default function Recovery({
       }
       if (mode === "load") {
         if (pending) {
-          await restore(pending.value, pending.key);
+          await restore(pending.value, pending.key, store);
           done();
         } else {
           if (!file || file.size > maxBytes)
             throw Error("Select a .dhavin backup up to 32 MiB.");
+          const value = await decrypt(await file.text(), pass);
+          if (demo !== value.rows.some((r) => r.source === "Sample"))
+            throw Error(
+              "This backup belongs to the other profile. Switch profiles first.",
+            );
           stage({
-            value: await decrypt(await file.text(), pass),
+            value,
             key: snapshotKey(rows),
           });
         }
@@ -77,8 +86,9 @@ export default function Recovery({
   return (
     <>
       <p>
-        This demo uses sample entries. Records stay in this browser profile.
-        There’s no sync. Clearing site data can erase everything.
+        {demo ? "Demo with sample entries." : "Local preview profile."} Records
+        stay in this browser profile. There’s no sync. Clearing site data can
+        erase everything.
       </p>
       <p className="fine">
         Asia/Kolkata · {latest(rows).length} entries · {rows.length} revisions
@@ -172,7 +182,10 @@ export default function Recovery({
             </>
           )
         )}
-        <button disabled={busy} className="primary wide">
+        <button
+          disabled={busy || (mode !== "load" && !rows.length)}
+          className="primary wide"
+        >
           {mode === "save" ? (
             <>
               <LockKeyhole />
@@ -198,8 +211,9 @@ export default function Recovery({
         <summary>Storage and privacy</summary>
         <p>
           Browser storage is {persistent ? "persistent" : "best effort"}. Local
-          records have no app-level encryption. Only use synthetic data.
-          Keyboard dictation may send audio to your keyboard provider.
+          records have no app-level encryption. Keep sensitive details out of
+          this preview. Keyboard dictation may send audio to your keyboard
+          provider.
         </p>
         {!persistent && (
           <button

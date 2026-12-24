@@ -30,10 +30,11 @@ export function formatDate(
   });
 }
 export const kinds = ["Note", "Workout", "Reflection", "Preference"] as const;
-export type Kind = (typeof kinds)[number];
+export const recordKinds = [...kinds, "Context"] as const;
+export type Kind = (typeof recordKinds)[number];
 export const draftSchema = z
   .strictObject({
-    kind: z.enum(kinds),
+    kind: z.enum(recordKinds),
     text: z.string().trim().min(1).max(8000),
     topic: z.string().trim().max(80),
     day: z.iso.date(),
@@ -44,7 +45,13 @@ export const draftSchema = z
   })
   .refine(
     (d) =>
-      d.day >= "1900-01-01" && (d.kind === "Preference" ? !!d.topic : !d.topic),
+      d.day >= "1900-01-01" &&
+      (d.kind === "Preference" || d.kind === "Context"
+        ? !!d.topic
+        : !d.topic) &&
+      (d.kind !== "Context" ||
+        d.topic !== "Preferred name" ||
+        (d.text.length <= 40 && !/[\r\n]/.test(d.text))),
   );
 export type Draft = z.infer<typeof draftSchema>;
 export const rowSchema = z.strictObject({
@@ -53,7 +60,14 @@ export const rowSchema = z.strictObject({
   rev: z.int().positive(),
   created: z.iso.datetime(),
   updated: z.iso.datetime(),
-  source: z.enum(["Sample", "Manual", "Command", "Correction", "Undo"]),
+  source: z.enum([
+    "Sample",
+    "Setup",
+    "Manual",
+    "Command",
+    "Correction",
+    "Undo",
+  ]),
   original: z.string().trim().min(1).max(8100),
   active: z.boolean(),
   data: draftSchema,

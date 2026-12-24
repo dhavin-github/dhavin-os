@@ -18,6 +18,7 @@ import { formatDate, local, type Draft, type Kind, type Row } from "./records";
 import { uuid, type Write } from "./store";
 export function Icon({ kind }: { kind: Kind }) {
   const Symbol = {
+    Context: Brain,
     Note: NotebookPen,
     Workout: Dumbbell,
     Reflection: BookOpen,
@@ -85,7 +86,9 @@ export function EntryList({
   open,
   today,
   empty,
+  showTopics = false,
 }: {
+  showTopics?: boolean;
   entries: Row[];
   open: (row: Row) => void;
   today: string;
@@ -99,8 +102,10 @@ export function EntryList({
           <button className="entry" onClick={() => open(r)}>
             <Icon kind={r.data.kind} />
             <span className="info">
-              <strong>{r.data.kind}</strong>
-              <span className="summary">{describe(r.data)}</span>
+              <strong>{showTopics ? r.data.topic : r.data.kind}</strong>
+              <span className="summary">
+                {showTopics ? r.data.text : describe(r.data)}
+              </span>
             </span>
             <time>{when(r.data, today)}</time>
             <ChevronRight size={18} />
@@ -204,7 +209,11 @@ export function Editor({
           data-start
           rows={4}
           required
-          maxLength={8000}
+          maxLength={
+            draft.kind === "Context" && draft.topic === "Preferred name"
+              ? 40
+              : 8000
+          }
           placeholder={
             draft.kind === "Workout"
               ? "Activity, duration and any notes"
