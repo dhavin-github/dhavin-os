@@ -1,7 +1,8 @@
 # Dhavin OS
 
 A local-first personal journal and capture tool. This is the Gate 2 foundation.
-**Use synthetic data only.** A fresh origin starts with five sample entries.
+**Use synthetic data for evaluation.** The main profile starts empty.
+The separate demo opens the original sample database.
 There is no synchronisation, AI model, hosted service or external account.
 
 ## Run locally
@@ -24,7 +25,28 @@ Press Ctrl+C to stop the server. Close all app tabs before checking a rebuilt ve
 For development use `npm run dev`. Service workers are enabled in the production
 build only. Opening index.html directly cannot provide a reliable offline app.
 
+## Starting memory
+
+Open Today and choose **Set up memory**. All prompts are optional. Paste notes
+in Background notes, separating entries with a blank line. Select Review entries,
+uncheck anything to exclude, and save. Closing the form discards its draft.
+The preferred name changes the greeting. Current focus, routine and background
+notes are searchable context. Communication style is a preference. Only the
+explicit first note is saved as a note for today. Nothing schedules work or
+changes goals. AI is off.
+
+Inspect or correct records through Memory. Choose Add context to supply more
+background. You can review up to 80 items per batch and 8,000 characters per
+memory. Data belongs to this browser and origin. Download an encrypted backup
+before moving browsers or leaving a temporary preview. A fresh preview URL may
+have a different database. Avoid sensitive data. The demo and main databases
+share one origin and are not a security boundary.
+
 ## Two-minute walkthrough
+
+Choose **Explore demo** for the sample walkthrough. Existing foundation records
+are still accessible here. Return to my profile switches back to your own entries.
+Backups containing demo samples can only be restored from demo mode.
 
 1. **0:00–0:20** Open Today. Type `Did push yesterday` and press Enter. The
    confirmation shows the event date. Today's entries stay unchanged.
