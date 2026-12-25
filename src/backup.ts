@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { rowSchema, type Row } from "./records";
-import { db, snapshotKey } from "./store";
+import { profile, snapshotKey, type Journal } from "./store";
 
 const format = z.literal("dhavin/1");
 const plain = z.strictObject({
@@ -15,12 +15,13 @@ const sealed = z.strictObject({
   cipher: z.base64(),
 });
 export const maxBytes = 32 * 1024 * 1024;
+const snapshot = (rows: Row[]) => ({
+  format: "dhavin/1",
+  exported: new Date().toISOString(),
+  rows,
+});
 export const readable = (rows: Row[]) =>
-  JSON.stringify(
-    { format: "dhavin/1", exported: new Date().toISOString(), rows },
-    null,
-    2,
-  );
+  JSON.stringify(snapshot(rows), null, 2);
 const encode = (data: Uint8Array) => {
   let binary = "";
   for (let i = 0; i < data.length; i += 8192)
@@ -48,14 +49,28 @@ async function derive(password: string, salt: Uint8Array<ArrayBuffer>) {
 }
 export async function encrypt(rows: Row[], password: string) {
   if (password.length < 12) throw Error("Use at least 12 characters.");
-  const iv = crypto.getRandomValues(new Uint8Array(12));
-  const salt = crypto.getRandomValues(new Uint8Array(16));
-  const key = await derive(password, salt);
-  const data = encoder.encode(readable(rows));
-  if (data.length > maxBytes * 0.74)
+  let data: Uint8Array<ArrayBuffer>;
+  try {
+    // Use the reader's contract before offering a recovery file.
+    data = encoder.encode(JSON.stringify(validate(snapshot(rows))));
+  } catch {
+    throw Error(
+      "Cannot back up invalid or empty history. Keep the local records intact.",
+    );
+  }
+  // AES-GCM adds a 16-byte tag; the envelope expands the result to base64.
+  const overhead =
+    JSON.stringify({ format: "dhavin/1", salt: "", iv: "", cipher: "" })
+      .length +
+    24 +
+    16;
+  if (overhead + 4 * Math.ceil((data.length + 16) / 3) > maxBytes)
     throw Error(
       "Backup too large. Keep this database intact. JSON can be inspected but cannot be restored here.",
     );
+  const iv = crypto.getRandomValues(new Uint8Array(12));
+  const salt = crypto.getRandomValues(new Uint8Array(16));
+  const key = await derive(password, salt);
   const cipher = await crypto.subtle.encrypt(
     { name: "AES-GCM", iv },
     key,
@@ -116,16 +131,54 @@ export async function decrypt(file: string, password: string) {
     );
   }
 }
-export function restore(
+// Legacy dhavin/1 files include the complete history, including undone samples.
+// Never rely on the current URL or just the active entries for isolation.
+export function checkRestore(rows: Row[], current: Row[], store: Journal) {
+  if (store.demo !== rows.some((row) => row.source === "Sample"))
+    throw Error(
+      "This backup belongs to the other profile. Switch profiles first.",
+    );
+  const local = new Map(current.map((row) => [row.op, row]));
+  let shared = 0;
+  for (const row of rows) {
+    const prior = local.get(row.op);
+    if (!prior) continue;
+    // Operation IDs identify immutable revisions, including for stale-review checks.
+    if (JSON.stringify(rowSchema.parse(prior)) !== JSON.stringify(row))
+      throw Error(
+        "A revision conflicts with local history. No records were replaced.",
+      );
+    shared++;
+  }
+  return shared === current.length && shared === rows.length;
+}
+
+export async function recordBackupRequest(store: Journal, rows: Row[]) {
+  const requested = new Date().toISOString();
+  await store.transaction("rw", store.revisions, store.recovery, async () => {
+    if (!checkRestore(rows, await store.revisions.toArray(), store))
+      throw Error("Records changed during download. Request a fresh backup.");
+    await store.recovery.put({
+      key: "lastBackup",
+      requested,
+      revisions: rows.length,
+    });
+  });
+}
+
+export async function restore(
   backup: ReturnType<typeof validate>,
   expected: string,
-  store = db,
+  store = profile,
 ) {
   const { rows } = validate(backup);
-  return store.transaction("rw", store.revisions, async () => {
-    if (snapshotKey(await store.revisions.toArray()) !== expected)
+  return store.transaction("rw", store.revisions, store.recovery, async () => {
+    const current = await store.revisions.toArray();
+    if (snapshotKey(current) !== expected)
       throw Error("Entries changed during review. Check the backup again.");
+    if (checkRestore(rows, current, store)) return;
     await store.revisions.clear();
     await store.revisions.bulkAdd(rows);
+    await store.recovery.clear();
   });
 }

@@ -252,7 +252,7 @@ export function Editor({
         }
         className="primary wide"
       >
-        {previous ? "Save changes" : "Save entry"}
+        {busy ? "Saving…" : previous ? "Save changes" : "Save entry"}
       </button>
     </form>
   );

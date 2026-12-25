@@ -527,6 +527,13 @@ details,
 dialog p {
   font-size: 15px;
 }
+.backupStatus {
+  padding: 10px 12px;
+  background: var(--soft);
+  color: var(--forest);
+  border-radius: 12px;
+  line-height: 1.45;
+}
 .wide {
   width: 100%;
 }

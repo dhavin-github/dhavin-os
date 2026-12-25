@@ -140,6 +140,12 @@ test("encrypted download and restore across isolated browser profiles", async ({
   await expect(clean.getByText(/Replace all/)).toBeVisible();
   await expect(clean.locator(".entry")).toHaveCount(3);
   await button(clean, "Replace local data").click();
+  await expect(clean.getByRole("checkbox")).not.toBeChecked();
+  await expect(clean.locator(".entry")).toHaveCount(3);
+  await clean
+    .getByRole("checkbox", { name: /Replace my current history/ })
+    .check();
+  await button(clean, "Replace local data").click();
   await expect(clean.getByText("across profiles")).toBeVisible();
   await clean.reload();
   await expect(clean.locator(".entry")).toHaveCount(4);

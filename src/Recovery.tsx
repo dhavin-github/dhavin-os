@@ -1,30 +1,47 @@
 import { useEffect, useState } from "react";
+import { useLiveQuery } from "dexie-react-hooks";
 import { Download, LockKeyhole, Upload } from "lucide-react";
-import { decrypt, encrypt, maxBytes, readable, restore } from "./backup";
+import {
+  checkRestore,
+  decrypt,
+  encrypt,
+  maxBytes,
+  readable,
+  recordBackupRequest,
+  restore,
+} from "./backup";
 import { latest, local, type Row } from "./records";
 import { snapshotKey, type Journal } from "./store";
 
-function download(data: string, extension: string) {
+const timestamp = (value: string) =>
+  new Date(value).toLocaleString("en-GB", { timeZone: "Asia/Kolkata" }) +
+  " IST";
+
+function download(data: string, extension: string, demo: boolean) {
   const url = URL.createObjectURL(
     new Blob([data], { type: "application/octet-stream" }),
   );
   const anchor = document.createElement("a");
   anchor.href = url;
-  anchor.download = "dhavin-" + local()[0] + extension;
+  anchor.download =
+    (demo ? "dhavin-demo-" : "dhavin-profile-") + local()[0] + extension;
   anchor.click();
   setTimeout(() => URL.revokeObjectURL(url), 30000);
 }
 export default function Recovery({
   rows,
   store,
-  demo,
   done,
 }: {
   rows: Row[];
   store: Journal;
-  demo: boolean;
   done: () => void;
 }) {
+  const demo = store.demo;
+  const receipt = useLiveQuery(
+    async () => (await store.recovery.get("lastBackup")) ?? null,
+    [store],
+  );
   const [pass, password] = useState("");
   const [confirm, repeat] = useState("");
   const [file, select] = useState<File>();
@@ -32,25 +49,43 @@ export default function Recovery({
   const [pending, stage] = useState<{
     value: Awaited<ReturnType<typeof decrypt>>;
     key: string;
+    identical: boolean;
   }>();
   const [busy, lock] = useState(false);
   const [notice, say] = useState("");
-  const [persistent, persist] = useState(false);
+  const [persistent, persist] = useState<boolean>();
+  const [estimate, setEstimate] = useState<StorageEstimate>();
+  const stale = pending && pending.key !== snapshotKey(rows);
+  const canSubmit = !pending || (!pending.identical && !stale);
   useEffect(() => {
     navigator.storage
       ?.persisted?.()
       .then(persist)
       .catch(() => {});
+    navigator.storage
+      ?.estimate?.()
+      .then(setEstimate)
+      .catch(() => {});
   }, []);
   async function act() {
-    if (busy) return;
+    if (busy || !canSubmit) return;
     say("");
     lock(true);
     try {
-      if (mode === "json") download(readable(rows), ".json");
+      if (mode === "json") download(readable(rows), ".json", demo);
       if (mode === "save") {
         if (pass !== confirm) throw Error("The passphrases do not match.");
-        download(await encrypt(rows, pass), ".dhavin");
+        download(await encrypt(rows, pass), ".dhavin", demo);
+        try {
+          await recordBackupRequest(store, rows);
+        } catch {
+          say(
+            "Download requested, but the current history could not be confirmed. Check your file and back up again.",
+          );
+          password("");
+          repeat("");
+          return;
+        }
       }
       if (mode === "load") {
         if (pending) {
@@ -60,13 +95,17 @@ export default function Recovery({
           if (!file || file.size > maxBytes)
             throw Error("Select a .dhavin backup up to 32 MiB.");
           const value = await decrypt(await file.text(), pass);
-          if (demo !== value.rows.some((r) => r.source === "Sample"))
+          // A different tab may have committed while the file was opening.
+          const current = await store.revisions.toArray();
+          const key = snapshotKey(current);
+          if (key !== snapshotKey(rows))
             throw Error(
-              "This backup belongs to the other profile. Switch profiles first.",
+              "Records changed while opening the file. Review again.",
             );
           stage({
             value,
-            key: snapshotKey(rows),
+            key,
+            identical: checkRestore(value.rows, current, store),
           });
         }
       } else say("Download requested. Check the file before relying on it.");
@@ -86,12 +125,39 @@ export default function Recovery({
   return (
     <>
       <p>
-        {demo ? "Demo with sample entries." : "Local preview profile."} Records
-        stay in this browser profile. There’s no sync. Clearing site data can
-        erase everything.
+        {demo ? "Demo with sample entries." : "Local preview profile."} No sync.
+        Clearing site data can erase everything.
       </p>
       <p className="fine">
         Asia/Kolkata · {latest(rows).length} entries · {rows.length} revisions
+        <br />
+        Storage:{" "}
+        {persistent === undefined
+          ? "unknown"
+          : persistent
+            ? "persistent"
+            : "best effort"}
+        {estimate?.usage != null && estimate.quota != null && (
+          <>
+            {" "}
+            · Site estimate: {(estimate.usage / 2 ** 20).toFixed(1)} of{" "}
+            {Math.round(estimate.quota / 2 ** 20)} MiB used
+          </>
+        )}
+      </p>
+      <p className="backupStatus">
+        {receipt === undefined ? (
+          "Checking backup history…"
+        ) : receipt === null ? (
+          "No encrypted backup request recorded for this history."
+        ) : (
+          <>
+            Last encrypted backup requested: {timestamp(receipt.requested)}.{" "}
+            {receipt.revisions === rows.length
+              ? "Check the file before relying on it."
+              : "Records have changed since then."}
+          </>
+        )}
       </p>
       <div className="tabs">
         {(["save", "load", "json"] as const).map((item, i) => (
@@ -100,6 +166,7 @@ export default function Recovery({
             disabled={busy}
             aria-pressed={item === mode}
             onClick={() => {
+              if (item === mode && !pending) return;
               setMode(item);
               say("");
               password("");
@@ -136,21 +203,41 @@ export default function Recovery({
             <input
               required
               type="file"
+              disabled={busy}
               accept=".dhavin"
               onChange={(e) => select(e.target.files?.[0])}
             />
           </label>
         )}
         {pending ? (
-          <p>
-            Backup from{" "}
-            {new Date(pending.value.exported).toLocaleString("en-GB", {
-              timeZone: "Asia/Kolkata",
-            })}{" "}
-            IST. Replace all {latest(rows).length} current entries and their
-            history with {latest(pending.value.rows).length} entries and{" "}
-            {pending.value.rows.length} revisions? This cannot be undone.
-          </p>
+          <>
+            <p>Backup from {timestamp(pending.value.exported)}.</p>
+            {stale ? (
+              <p role="alert">
+                Records changed. Choose Restore to review again.
+              </p>
+            ) : pending.identical ? (
+              <p role="status">
+                Verified: all {rows.length} revisions match this profile. No
+                replacement needed.
+              </p>
+            ) : (
+              <>
+                <p>
+                  Replace all {latest(rows).length} current entries and{" "}
+                  {rows.length} revisions with{" "}
+                  {latest(pending.value.rows).length} entries and{" "}
+                  {pending.value.rows.length} revisions? This cannot be undone.
+                </p>
+                {rows.length > 0 && (
+                  <label className="reviewItem">
+                    <input type="checkbox" required disabled={busy} />
+                    Replace my current history, not merge it
+                  </label>
+                )}
+              </>
+            )}
+          </>
         ) : (
           mode !== "json" && (
             <>
@@ -158,6 +245,7 @@ export default function Recovery({
                 Passphrase
                 <input
                   type="password"
+                  disabled={busy}
                   autoComplete="off"
                   required
                   minLength={12}
@@ -171,6 +259,7 @@ export default function Recovery({
                   Confirm passphrase
                   <input
                     type="password"
+                    disabled={busy}
                     autoComplete="off"
                     required
                     minLength={12}
@@ -182,40 +271,42 @@ export default function Recovery({
             </>
           )
         )}
-        <button
-          disabled={busy || (mode !== "load" && !rows.length)}
-          className="primary wide"
-        >
-          {mode === "save" ? (
-            <>
-              <LockKeyhole />
-              Download backup
-            </>
-          ) : mode === "json" ? (
-            <>
-              <Download />
-              Download unencrypted JSON
-            </>
-          ) : pending ? (
-            "Replace local data"
-          ) : (
-            <>
-              <Upload />
-              Review backup
-            </>
-          )}
-        </button>
-        <p role="status">{notice}</p>
+        {canSubmit && (
+          <button
+            disabled={busy || (mode !== "load" && !rows.length)}
+            className="primary wide"
+          >
+            {mode === "save" ? (
+              <>
+                <LockKeyhole />
+                Download backup
+              </>
+            ) : mode === "json" ? (
+              <>
+                <Download />
+                Download unencrypted JSON
+              </>
+            ) : pending ? (
+              "Replace local data"
+            ) : (
+              <>
+                <Upload />
+                Review backup
+              </>
+            )}
+          </button>
+        )}
+        {notice && <p role="status">{notice}</p>}
       </form>
       <details>
         <summary>Storage and privacy</summary>
         <p>
-          Browser storage is {persistent ? "persistent" : "best effort"}. Local
-          records have no app-level encryption. Keep sensitive details out of
-          this preview. Keyboard dictation may send audio to your keyboard
-          provider.
+          Storage is shared across this site’s profiles. Persistence can reduce
+          eviction, but cannot prevent manual clearing. Local records have no
+          app-level encryption. Keep sensitive details out of this preview.
+          Keyboard dictation may send audio to your keyboard provider.
         </p>
-        {!persistent && (
+        {!persistent && typeof navigator.storage?.persist === "function" && (
           <button
             className="sub"
             onClick={async () => {
