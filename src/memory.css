@@ -1,0 +1,83 @@
+.memoryActions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+.proposal {
+  margin-top: 18px;
+  border-top: 1px solid var(--line);
+}
+dialog p {
+  overflow-wrap: anywhere;
+}
+.proposal fieldset {
+  padding: 0 2px 12px;
+  margin: 0;
+  min-width: 0;
+  border: 0;
+}
+.proposal small {
+  display: block;
+  color: var(--forest);
+  font-size: 13px;
+  margin-top: 6px;
+}
+.proposalEdit {
+  font-size: 14px;
+  color: var(--forest);
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+.evidence {
+  margin: 14px 0;
+  padding: 10px 14px;
+  border-left: 3px solid var(--forest);
+  background: var(--soft);
+  overflow-wrap: anywhere;
+  font-size: 14px;
+  line-height: 1.5;
+}
+.evidence .sub {
+  display: block;
+  margin-top: 8px;
+}
+.setup :is(select, button, summary) {
+  scroll-margin-block-end: 115px;
+}
+dialog .reviewItem input[type="checkbox"] {
+  padding: 0;
+}
+.memoryEntries .entry {
+  padding-block: 17px;
+}
+.memoryEntries .info strong,
+.memory h2 {
+  overflow-wrap: anywhere;
+}
+.memoryMeta {
+  display: block;
+  margin-top: 6px;
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--forest);
+}
+.memoryFilters + .empty button {
+  margin-top: 12px;
+}
+@media (max-width: 480px) {
+  .memoryActions {
+    gap: 8px;
+  }
+  .memoryActions .sub {
+    padding-inline: 10px;
+    gap: 4px;
+  }
+  .memoryFilters select {
+    padding-inline: 8px;
+    font-size: 14px;
+  }
+  .memoryEntries .info strong {
+    padding-right: 82px;
+  }
+}
