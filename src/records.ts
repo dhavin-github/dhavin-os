@@ -32,11 +32,46 @@ export function formatDate(
 export const kinds = ["Note", "Workout", "Reflection", "Preference"] as const;
 export const recordKinds = [...kinds, "Context"] as const;
 export type Kind = (typeof recordKinds)[number];
+export const memoryCategories = [
+  "Background",
+  "Fact",
+  "Episode",
+  "Observation",
+  "Person",
+  "Priority",
+  "Project",
+  "Learning",
+  "Career",
+  "Academics",
+  "Routine",
+  "Goal",
+  "Experience",
+  "Preference",
+] as const;
+const memorySchema = z
+  .strictObject({
+    category: z.enum(memoryCategories),
+    verification: z.enum(["Unverified", "Confirmed"]),
+    evidence: z.array(z.uuid()).max(12),
+  })
+  .refine(
+    ({ category, evidence }) =>
+      new Set(evidence).size === evidence.length &&
+      (category === "Observation"
+        ? evidence.length > 0
+        : evidence.length === 0),
+  );
+export type MemoryInfo = z.infer<typeof memorySchema>;
+export function newMemory(category: MemoryInfo["category"]): MemoryInfo {
+  return { category, verification: "Unverified", evidence: [] };
+}
+
 export const draftSchema = z
   .strictObject({
     kind: z.enum(recordKinds),
     text: z.string().trim().min(1).max(8000),
     topic: z.string().trim().max(80),
+    memory: memorySchema.optional(),
     day: z.iso.date(),
     time: z
       .string()
@@ -46,14 +81,46 @@ export const draftSchema = z
   .refine(
     (d) =>
       d.day >= "1900-01-01" &&
+      (!d.memory ||
+        (d.memory.category === "Preference"
+          ? d.kind === "Preference"
+          : d.kind === "Context")) &&
       (d.kind === "Preference" || d.kind === "Context"
         ? !!d.topic
         : !d.topic) &&
       (d.kind !== "Context" ||
-        d.topic !== "Preferred name" ||
-        (d.text.length <= 40 && !/[\r\n]/.test(d.text))),
+        d.topic.toLowerCase() !== "preferred name" ||
+        ((!d.memory || d.memory.category === "Fact") &&
+          d.text.length <= 40 &&
+          !/[\r\n]/.test(d.text))),
   );
 export type Draft = z.infer<typeof draftSchema>;
+export const isMemory = (data: Draft) =>
+  data.kind === "Context" || data.kind === "Preference";
+
+// Old reports stay byte-for-byte intact; classify them only when reading.
+export function memoryOf(data: Draft): MemoryInfo {
+  if (data.memory) return data.memory;
+  if (data.kind === "Preference") return newMemory("Preference");
+  switch (data.topic.toLowerCase()) {
+    case "preferred name":
+      return newMemory("Fact");
+    case "current focus":
+      return newMemory("Priority");
+    case "usual routine":
+      return newMemory("Routine");
+    default:
+      return newMemory("Background");
+  }
+}
+export function topicKey(data: Draft) {
+  if (!isMemory(data)) return undefined;
+  const category = memoryOf(data).category;
+  const topic = data.topic.trim().toLowerCase();
+  if (!topic || (category === "Background" && topic === "background notes"))
+    return undefined;
+  return category + ":" + topic;
+}
 export const rowSchema = z.strictObject({
   id: z.uuid(),
   op: z.uuid(),
@@ -88,11 +155,8 @@ export function latest(rows: Row[]) {
     );
 }
 export function sameTopic(a: Draft, b: Draft) {
-  return (
-    a.kind === "Preference" &&
-    b.kind === "Preference" &&
-    a.topic.toLowerCase() === b.topic.toLowerCase()
-  );
+  const key = topicKey(a);
+  return key !== undefined && key === topicKey(b);
 }
 export function interpret(input: string, now = new Date()): Draft | null {
   const [day, time] = local(now);

@@ -1,8 +1,8 @@
 import { z } from "zod";
-import { rowSchema, type Row } from "./records";
+import { isMemory, memoryOf, rowSchema, type Row } from "./records";
 import { profile, snapshotKey, type Journal } from "./store";
 
-const format = z.literal("dhavin/1");
+const format = z.enum(["dhavin/1", "dhavin/2"]);
 const plain = z.strictObject({
   format,
   exported: z.iso.datetime(),
@@ -16,7 +16,7 @@ const sealed = z.strictObject({
 });
 export const maxBytes = 32 * 1024 * 1024;
 const snapshot = (rows: Row[]) => ({
-  format: "dhavin/1",
+  format: rows.some((r) => r.data.memory) ? "dhavin/2" : "dhavin/1",
   exported: new Date().toISOString(),
   rows,
 });
@@ -49,10 +49,11 @@ async function derive(password: string, salt: Uint8Array<ArrayBuffer>) {
 }
 export async function encrypt(rows: Row[], password: string) {
   if (password.length < 12) throw Error("Use at least 12 characters.");
+  const value = snapshot(rows);
   let data: Uint8Array<ArrayBuffer>;
   try {
     // Use the reader's contract before offering a recovery file.
-    data = encoder.encode(JSON.stringify(validate(snapshot(rows))));
+    data = encoder.encode(JSON.stringify(validate(value)));
   } catch {
     throw Error(
       "Cannot back up invalid or empty history. Keep the local records intact.",
@@ -60,7 +61,7 @@ export async function encrypt(rows: Row[], password: string) {
   }
   // AES-GCM adds a 16-byte tag; the envelope expands the result to base64.
   const overhead =
-    JSON.stringify({ format: "dhavin/1", salt: "", iv: "", cipher: "" })
+    JSON.stringify({ format: value.format, salt: "", iv: "", cipher: "" })
       .length +
     24 +
     16;
@@ -77,7 +78,7 @@ export async function encrypt(rows: Row[], password: string) {
     data,
   );
   return JSON.stringify({
-    format: "dhavin/1",
+    format: value.format,
     salt: encode(salt),
     iv: encode(iv),
     cipher: encode(new Uint8Array(cipher)),
@@ -85,6 +86,12 @@ export async function encrypt(rows: Row[], password: string) {
 }
 export function validate(value: unknown) {
   const backup = plain.parse(value);
+  if (backup.format === "dhavin/1" && backup.rows.some((r) => r.data.memory))
+    throw Error("Memory metadata requires a version 2 backup.");
+  // References pin exact journal revisions, even after later corrections or undo.
+  const evidence = new Set(
+    backup.rows.filter((r) => r.active && !isMemory(r.data)).map((r) => r.op),
+  );
   const ops = new Set<string>();
   const heads = new Map<string, Row>();
   const preceding = new Map<string, Row>();
@@ -93,6 +100,7 @@ export function validate(value: unknown) {
     // A first undo hides the original. Later undos must restore the prior payload.
     const undoTarget = preceding.get(r.id) ?? last;
     if (
+      r.data.memory?.evidence.some((op) => !evidence.has(op)) ||
       (r.source === "Undo" &&
         JSON.stringify(undoTarget?.data) !== JSON.stringify(r.data)) ||
       ops.has(r.op) ||
@@ -102,6 +110,7 @@ export function validate(value: unknown) {
         (!last.active ||
           last.created !== r.created ||
           last.data.kind !== r.data.kind ||
+          memoryOf(last.data).category !== memoryOf(r.data).category ||
           last.data.topic !== r.data.topic)) ||
       r.active === (r.source === "Undo" && r.rev === 2)
     )
@@ -124,7 +133,9 @@ export async function decrypt(file: string, password: string) {
       key,
       decode(envelope.cipher),
     );
-    return validate(JSON.parse(new TextDecoder().decode(raw)));
+    const value = validate(JSON.parse(new TextDecoder().decode(raw)));
+    if (value.format !== envelope.format) throw Error();
+    return value;
   } catch {
     throw Error(
       "Could not open this backup. Check the passphrase, file and version.",

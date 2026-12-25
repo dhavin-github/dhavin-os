@@ -4,8 +4,11 @@ import {
   draftSchema,
   latest,
   local,
+  memoryOf,
+  isMemory,
   rowSchema,
   sameTopic,
+  topicKey,
   type Draft,
   type Row,
 } from "./records";
@@ -46,13 +49,15 @@ export type Write = {
   source: Row["source"];
   previous?: Row;
   confirmed?: string;
+  goalApproved?: boolean;
 };
 
-export class PreferenceReview extends Error {
+export class ReportReview extends Error {
   constructor(public current: Row) {
-    super("Review the previous preference first.");
+    super("Review the existing report before adding a new one.");
   }
 }
+export { ReportReview as PreferenceReview };
 export function write(command: Write, store = profile) {
   return store.transaction("rw", store.revisions, async () => {
     const { op, source, previous } = command;
@@ -63,6 +68,12 @@ export function write(command: Write, store = profile) {
     if (prior) return prior;
     const stamp = new Date().toISOString();
     let data = draftSchema.parse(command.data);
+    if (
+      data.memory?.category === "Goal" &&
+      source !== "Undo" &&
+      command.goalApproved !== true
+    )
+      throw Error("Approve the goal before saving.");
     let active = true;
     if (data.day > local()[0]) throw Error("Choose today or an earlier date.");
     if (Boolean(previous) !== ["Correction", "Undo"].includes(source))
@@ -76,6 +87,7 @@ export function write(command: Write, store = profile) {
         last.rev !== previous.rev ||
         last.created !== previous.created ||
         last.data.kind !== data.kind ||
+        memoryOf(last.data).category !== memoryOf(data).category ||
         last.data.topic !== data.topic
       )
         throw Error(
@@ -86,12 +98,25 @@ export function write(command: Write, store = profile) {
         data = history.at(-2)?.data ?? last.data;
       }
     }
-    if (active && data.kind === "Preference" && !previous) {
-      const current = latest(await table.toArray()).find((r) =>
-        sameTopic(r.data, data),
-      );
-      if (current && current.op !== command.confirmed)
-        throw new PreferenceReview(current);
+    if (isMemory(data) && source !== "Undo") {
+      const evidence = data.memory?.evidence ?? [];
+      const review = !previous && topicKey(data);
+      const activeRows =
+        evidence.length || review ? latest(await table.toArray()) : [];
+      if (evidence.length) {
+        const available = new Set(
+          activeRows.filter((r) => !isMemory(r.data)).map((r) => r.op),
+        );
+        if (evidence.some((op) => !available.has(op)))
+          throw Error("Evidence changed. Choose a current journal entry.");
+      }
+      if (review) {
+        const current = activeRows.find((r) => sameTopic(r.data, data));
+        if (current && current.op !== command.confirmed)
+          throw new ReportReview(current);
+        if (!current && command.confirmed)
+          throw Error("The previous report changed. Review again.");
+      }
     }
     const row = rowSchema.parse({
       id: previous?.id ?? uuid(),
