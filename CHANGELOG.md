@@ -1,5 +1,17 @@
 # Changelog
 
+## Unreleased — Gate 3B
+
+- Add guided and free-text memory review with editable proposals, selective
+  saving, separate goal approval and atomic batch undo.
+- Search and filter 14 memory categories. Distinguish a correction from a
+  new report, keep previous reports visible and record user verification.
+- Link observations to exact journal revisions and flag changed evidence.
+  Preserve those references in version 2 exports and encrypted recovery.
+  Continue to read older histories without rewriting them.
+- Keep unfinished Today drafts and open onboarding answers intact when adding
+  a report or saving in another tab.
+
 ## Unreleased — Gate 3A
 
 - Wait for confirmed writes before reload and offline restart checks. Use short,

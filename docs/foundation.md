@@ -1,4 +1,4 @@
-# Gate 2 contract and verification plan
+# Foundation contracts and verification plan
 
 Only synthetic data belongs in this build. One browser profile and origin own one
 local database. The default day boundary is Asia/Kolkata. A day has a civil
@@ -71,3 +71,41 @@ implied by passing parser tests.
   against their immutable content. Identical files require no write. Otherwise
   review counts, require explicit confirmation, and recheck local revision IDs
   inside the transaction before clearing anything. Storage failure rolls back.
+
+## Gate 3B memory contract
+
+- Keep the existing journal, database names and Dexie v2 indexes. Memory is
+  optional metadata on a Context or Preference revision. Valid categories are
+  Background, Fact, Episode, Observation, Person, Priority, Project, Learning,
+  Career, Academics, Routine, Goal, Experience and Preference. Learning includes
+  courses. Only Preference uses the Preference kind. Earlier topics get a
+  read-time category and Unverified status; never backfill stored revisions.
+- Generate proposals locally from optional prompts and blank-line-separated
+  paragraphs. Do not execute or infer actions from pasted text. Save only selected
+  items and retain the original trimmed input of each accepted item separately
+  from its edited wording. Review at most 80 items, each up to 8,000 characters.
+  The explicit first note is a journal entry, not a memory.
+- Check the reviewed snapshot inside one transaction. Reject stale selections,
+  conflicting operation IDs, duplicates and multiple reports on one keyed topic
+  in a batch. An exact retry creates no new revisions. Batch undo compensates
+  each original Setup revision in one transaction or none if any head changed.
+- Group reports by category and case-insensitive, trimmed topic. Unnamed
+  Background notes are independent paragraphs. Require confirmation against
+  the current revision before retaining another report. Sort by event day,
+  optional time (timed first), creation instant and stable ID, newest first.
+  Determine current/previous **before** filtering. A correction preserves the
+  record ID, topic, category and creation instant and appends a revision.
+- Verification is a user assertion, not an inference. New memories start
+  Unverified. Editing substance, event details or links resets the editor to
+  Unverified. Require explicit goal approval on creation and correction;
+  invalidate consent when the draft changes. No planning side effect.
+- An Observation must reference 1–12 distinct active Note, Reflection or Workout
+  revision IDs at save time. Other categories cannot attach evidence. Later
+  corrections or undo do not retarget or erase the original evidence. Show
+  that the source changed; require current links when revising an observation.
+- Export histories with typed metadata as dhavin/2. Keep dhavin/1 for histories
+  without it. Verify the envelope and payload versions agree and reject broken
+  references, invalid category changes and version 1 files with typed metadata.
+  Recovery checks historical links against retained revisions, not just heads.
+- There is no conversation store or model. Future private conversations must
+  bypass persistent memory, including proposals, history and exports.

@@ -1,7 +1,6 @@
 import {
   useLayoutEffect,
   useId,
-  useEffect,
   useRef,
   useState,
   type ReactNode,
@@ -14,7 +13,16 @@ import {
   NotebookPen,
   X,
 } from "lucide-react";
-import { formatDate, local, type Draft, type Kind, type Row } from "./records";
+import {
+  formatDate,
+  isMemory,
+  memoryOf,
+  topicKey,
+  type Draft,
+  type Kind,
+  type Row,
+} from "./records";
+import EntryFields, { Evidence, GoalConsent } from "./EntryFields";
 import { uuid, type Write } from "./store";
 export function Icon({ kind }: { kind: Kind }) {
   const Symbol = {
@@ -86,9 +94,7 @@ export function EntryList({
   open,
   today,
   empty,
-  showTopics = false,
 }: {
-  showTopics?: boolean;
   entries: Row[];
   open: (row: Row) => void;
   today: string;
@@ -102,10 +108,8 @@ export function EntryList({
           <button className="entry" onClick={() => open(r)}>
             <Icon kind={r.data.kind} />
             <span className="info">
-              <strong>{showTopics ? r.data.topic : r.data.kind}</strong>
-              <span className="summary">
-                {showTopics ? r.data.text : describe(r.data)}
-              </span>
+              <strong>{r.data.kind}</strong>
+              <span className="summary">{describe(r.data)}</span>
             </span>
             <time>{when(r.data, today)}</time>
             <ChevronRight size={18} />
@@ -119,18 +123,42 @@ export function Details({
   row,
   rows,
   edit,
+  report,
 }: {
   row: Row;
   rows: Row[];
   edit: () => void;
+  report: () => void;
 }) {
   const d = row.data;
+  const memory = isMemory(d) ? memoryOf(d) : undefined;
+  const created = new Date(row.created).toLocaleString("en-GB", {
+    timeZone: "Asia/Kolkata",
+  });
   return (
     <>
       <p>
         {formatDate(d.day)} {d.time && " · " + shortTime(d.time) + " IST"}
       </p>
       <p className="content">{describe(d)}</p>
+      {memory && (
+        <>
+          <p className="fine">
+            {memory.category} ·{" "}
+            {memory.verification === "Confirmed"
+              ? "Confirmed by you"
+              : "Unverified"}
+            <br />
+            Created {created} IST
+          </p>
+          {memory.evidence.length > 0 && (
+            <>
+              <h3>Journal evidence</h3>
+              <Evidence data={d} rows={rows} />
+            </>
+          )}
+        </>
+      )}
       <details>
         <summary>Source and revisions</summary>
         {rows
@@ -150,12 +178,30 @@ export function Details({
                 {formatDate(r.data.day)} {r.data.time} · {describe(r.data)}
               </p>
               {r.original !== r.data.text && <p>Input · {r.original}</p>}
+              {memory && (
+                <p className="fine">
+                  {memoryOf(r.data).category} · {memoryOf(r.data).verification}
+                </p>
+              )}
+              {r.op !== row.op && <Evidence data={r.data} rows={rows} />}
             </section>
           ))}
       </details>
+      {memory && (
+        <p className="fine">
+          Edit to correct this report or verify it.
+          {topicKey(d) &&
+            " If the situation changed, add a new report to keep both."}
+        </p>
+      )}
       <button className="primary wide" onClick={edit}>
         Edit entry
       </button>
+      {topicKey(d) && (
+        <button className="sub wide" onClick={report}>
+          Add a new report
+        </button>
+      )}
     </>
   );
 }
@@ -164,18 +210,17 @@ export function Editor({
   previous,
   submit,
   busy,
+  entries,
 }: {
   initial: Draft;
   previous?: Row;
   submit: (cmd: Write) => void;
   busy: boolean;
+  entries: Row[];
 }) {
   const [draft, set] = useState(initial);
   const [op] = useState(uuid);
-  const area = useRef<HTMLTextAreaElement>(null);
-  useEffect(() => {
-    area.current?.focus();
-  }, []);
+  const [goalApproved, approve] = useState(false);
   return (
     <form
       onSubmit={(e) => {
@@ -186,69 +231,30 @@ export function Editor({
           op,
           source: previous ? "Correction" : "Manual",
           original: draft.text,
+          goalApproved,
         });
       }}
     >
-      {draft.kind === "Preference" && (
-        <label>
-          Topic
-          <input
-            readOnly={!!previous}
-            required
-            maxLength={80}
-            value={draft.topic}
-            placeholder="Workout time"
-            onChange={(e) => set({ ...draft, topic: e.target.value })}
-          />
-        </label>
+      <EntryFields
+        data={draft}
+        entries={entries}
+        mode={previous ? "correct" : "create"}
+        change={(next) => {
+          set(next);
+          approve(false);
+        }}
+      />
+      {draft.memory?.category === "Goal" && (
+        <GoalConsent approved={goalApproved} change={approve} />
       )}
-      <label>
-        {draft.kind === "Preference" ? "Preference" : "Details"}
-        <textarea
-          ref={area}
-          data-start
-          rows={4}
-          required
-          maxLength={
-            draft.kind === "Context" && draft.topic === "Preferred name"
-              ? 40
-              : 8000
-          }
-          placeholder={
-            draft.kind === "Workout"
-              ? "Activity, duration and any notes"
-              : "Write here…"
-          }
-          value={draft.text}
-          onChange={(e) => set({ ...draft, text: e.target.value })}
-        />
-      </label>
-      <div className="pair">
-        <label>
-          Date
-          <input
-            type="date"
-            min="1900-01-01"
-            max={local()[0]}
-            required
-            value={draft.day}
-            onChange={(e) => set({ ...draft, day: e.target.value, time: null })}
-          />
-        </label>
-        <label>
-          Time (IST, optional)
-          <input
-            type="time"
-            value={draft.time ?? ""}
-            onChange={(e) => set({ ...draft, time: e.target.value || null })}
-          />
-        </label>
-      </div>
       <button
         disabled={
           busy ||
           !draft.text.trim() ||
-          (draft.kind === "Preference" && !draft.topic.trim())
+          (isMemory(draft) && !draft.topic.trim()) ||
+          (draft.memory?.category === "Goal" && !goalApproved) ||
+          (draft.memory?.category === "Observation" &&
+            !draft.memory.evidence.length)
         }
         className="primary wide"
       >

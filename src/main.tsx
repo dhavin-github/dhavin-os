@@ -5,7 +5,6 @@ import {
   ArrowRight,
   ArrowUp,
   Check,
-  ChevronRight,
   CircleHelp,
   Feather,
   History,
@@ -25,6 +24,9 @@ import {
   kinds,
   latest,
   local,
+  isMemory,
+  memoryOf,
+  newMemory,
   type Draft,
   type Kind,
   type Row,
@@ -35,11 +37,13 @@ import {
   profile,
   uuid,
   write,
-  PreferenceReview,
+  ReportReview,
   type Write,
 } from "./store";
 import { Details, Editor, EntryList, Icon, Modal, describe } from "./controls";
 import Setup from "./Setup";
+import { undoStarting } from "./starting";
+import Memory from "./Memory";
 import Recovery from "./Recovery";
 import "./styles.css";
 
@@ -52,7 +56,7 @@ type Page = "Today" | "History" | "Memory";
 type View =
   | { type: "help" | "settings" | "setup" }
   | { type: "entry"; row: Row }
-  | { type: "edit"; data: Draft; previous?: Row };
+  | { type: "edit"; data: Draft; previous?: Row; fromComposer?: boolean };
 const nav = [
   ["Today", House],
   ["History", History],
@@ -77,7 +81,11 @@ function App() {
   const [busy, lock] = useState(false);
   const writing = useRef(false);
   const [review, check] = useState<{ current: Row; cmd: Write }>();
-  const [status, notify] = useState<{ message: string; row?: Row }>();
+  const [status, notify] = useState<{
+    message: string;
+    row?: Row;
+    batch?: string[];
+  }>();
   const [date, refresh] = useState(() => new Date());
   const [filter, select] = useState<Kind | "All">("All");
   const [query, search] = useState("");
@@ -91,8 +99,9 @@ function App() {
     (r) => r.data.day === today && r.data.kind !== "Context",
   );
   const context = entries.filter((r) => r.data.kind === "Context");
-  const name = context.find((r) => r.data.topic === "Preferred name")?.data
-    .text;
+  const name = context.find(
+    (r) => r.data.topic.toLowerCase() === "preferred name",
+  )?.data.text;
   const setupButton = (
     <button className="primary" onClick={() => setView({ type: "setup" })}>
       {context.length ? "Add context" : "Set up memory"}
@@ -138,7 +147,38 @@ function App() {
   }
   function edit(kind: Kind) {
     const [day, time] = local();
-    setView({ type: "edit", data: { kind, day, time, text, topic: "" } });
+    setView({
+      type: "edit",
+      fromComposer: true,
+      data: {
+        kind,
+        day,
+        time,
+        text,
+        topic: "",
+        ...(kind === "Preference" && { memory: newMemory("Preference") }),
+      },
+    });
+    warn("");
+  }
+  function addReport(kind: "Context" | "Preference", prior?: Draft) {
+    const [day, time] = local();
+    const category = prior
+      ? memoryOf(prior).category
+      : kind === "Preference"
+        ? "Preference"
+        : "Fact";
+    setView({
+      type: "edit",
+      data: {
+        kind,
+        day,
+        time,
+        text: "",
+        topic: prior?.topic ?? "",
+        memory: newMemory(category),
+      },
+    });
     warn("");
   }
   function open(row: Row) {
@@ -154,8 +194,8 @@ function App() {
     try {
       const row = await write(cmd, store);
       if (
-        page === "Today" &&
-        (cmd.source === "Manual" || cmd.source === "Command")
+        cmd.source === "Command" ||
+        (view?.type === "edit" && view.fromComposer)
       ) {
         setText("");
         unknown(false);
@@ -178,7 +218,7 @@ function App() {
       refresh(new Date());
       close();
     } catch (e) {
-      if (e instanceof PreferenceReview) {
+      if (e instanceof ReportReview) {
         check({ current: e.current, cmd });
         return;
       }
@@ -187,6 +227,24 @@ function App() {
         e instanceof Error && e.name === "Error"
           ? e.message
           : "Could not save. Check the date, details and available storage.",
+      );
+    } finally {
+      writing.current = false;
+      lock(false);
+    }
+  }
+  async function undoBatch(ops: string[]) {
+    if (writing.current) return;
+    writing.current = true;
+    lock(true);
+    notify(undefined);
+    warn("");
+    try {
+      await undoStarting(ops, store);
+      notify({ message: "Starting entries undone" });
+    } catch {
+      warn(
+        "Could not undo the batch. No entries were changed. Check history and storage.",
       );
     } finally {
       writing.current = false;
@@ -210,14 +268,16 @@ function App() {
     (r) =>
       (filter === "All" || filter === r.data.kind) &&
       (!day || r.data.day === day) &&
-      [r.data.kind, describe(r.data), r.data.day, r.original]
+      [
+        r.data.kind,
+        describe(r.data),
+        r.data.day,
+        r.original,
+        isMemory(r.data) ? memoryOf(r.data).category : "",
+      ]
         .join(" ")
         .toLowerCase()
         .includes(query.trim().toLowerCase()),
-  );
-  const prefs = entries.filter((r) => r.data.kind === "Preference");
-  const topics = Array.from(
-    new Set(prefs.map((r) => r.data.topic.toLowerCase())),
   );
   if (!loaded)
     return (
@@ -229,9 +289,14 @@ function App() {
     view?.type === "setup"
       ? "Starting memory"
       : view?.type === "entry"
-        ? view.row.data.kind
+        ? view.row.data.kind === "Context"
+          ? "Memory"
+          : view.row.data.kind
         : view?.type === "edit"
-          ? (view.previous ? "Edit " : "New ") + view.data.kind.toLowerCase()
+          ? (view.previous ? "Edit " : "New ") +
+            (view.data.kind === "Context"
+              ? "memory"
+              : view.data.kind.toLowerCase())
           : view?.type === "help"
             ? "Capture guide"
             : "Data & privacy";
@@ -434,65 +499,15 @@ function App() {
                 />
               </>
             ) : (
-              <>
-                {!demo && (
-                  <>
-                    <div className="sectionHead">
-                      <h2>About you</h2>
-                      {setupButton}
-                    </div>
-                    <EntryList
-                      entries={context}
-                      showTopics
-                      today={today}
-                      open={open}
-                      empty="Add a little background or paste notes to get started."
-                    />
-                  </>
-                )}
-                <div className="sectionHead">
-                  <h2>Preferences</h2>
-                </div>
-                <p>Choose a record to inspect its source or correct it.</p>
-                <button
-                  className="sub"
-                  onClick={() => {
-                    const [day, time] = local();
-                    setView({
-                      type: "edit",
-                      data: {
-                        day,
-                        time,
-                        kind: "Preference",
-                        text: "",
-                        topic: "",
-                      },
-                    });
-                  }}
-                >
-                  <Plus size={18} />
-                  Add preference
-                </button>
-                {topics.length === 0 && <p>No preferences saved.</p>}
-                {topics.map((topic) => {
-                  const group = prefs.filter(
-                    (r) => r.data.topic.toLowerCase() === topic,
-                  );
-                  return (
-                    <section className="memory" key={topic}>
-                      <h2>{group[0].data.topic}</h2>
-                      {group.map((r, i) => (
-                        <button key={r.id} onClick={() => open(r)}>
-                          <span>{i ? "Previous" : "Current"}</span>
-                          <b>{r.data.text}</b>
-                          <time>{formatDate(r.data.day)}</time>
-                          <ChevronRight size={17} />
-                        </button>
-                      ))}
-                    </section>
-                  );
-                })}
-              </>
+              <Memory
+                entries={entries}
+                today={today}
+                demo={demo}
+                open={open}
+                setup={() => setView({ type: "setup" })}
+                add={() => addReport("Context")}
+                addPreference={() => addReport("Preference")}
+              />
             )}
           </>
         )}
@@ -513,12 +528,25 @@ function App() {
         </div>
       )}
       {status && !view && !review && (
-        <div className="toast" role="status">
+        <div className="toast">
           <Check size={17} />
-          {status.row ? (
-            <button onClick={() => open(status.row!)}>{status.message}</button>
-          ) : (
-            status.message
+          <span role="status">
+            {status.row ? (
+              <button onClick={() => open(status.row!)}>
+                {status.message}
+              </button>
+            ) : (
+              status.message
+            )}
+          </span>
+          {status.batch && (
+            <button
+              aria-label="Undo starting entries"
+              disabled={busy}
+              onClick={() => undoBatch(status.batch!)}
+            >
+              <Undo2 size={16} /> Undo
+            </button>
           )}
           {status.row && (
             <button
@@ -581,10 +609,10 @@ function App() {
             <Setup
               rows={rows}
               entries={entries}
-              done={() => {
+              done={(batch) => {
                 close();
                 change("Memory");
-                notify({ message: "Starting entries saved" });
+                notify({ message: "Starting entries saved", batch });
               }}
             />
           )}
@@ -603,6 +631,14 @@ function App() {
             <Details
               row={view.row}
               rows={rows}
+              report={() =>
+                addReport(
+                  view.row.data.kind === "Preference"
+                    ? "Preference"
+                    : "Context",
+                  view.row.data,
+                )
+              }
               edit={() =>
                 setView({
                   type: "edit",
@@ -615,6 +651,7 @@ function App() {
           {view.type === "edit" && (
             <Editor
               initial={view.data}
+              entries={entries}
               previous={view.previous}
               submit={submit}
               busy={busy}
@@ -624,7 +661,14 @@ function App() {
         </Modal>
       )}
       {review && (
-        <Modal title="Review preference" close={() => check(undefined)}>
+        <Modal
+          title={
+            review.current.data.kind === "Preference"
+              ? "Review preference"
+              : "Review memory"
+          }
+          close={() => check(undefined)}
+        >
           <p>{review.current.data.topic}</p>
           <p>
             Current · {review.current.data.text} (
@@ -636,7 +680,11 @@ function App() {
           </p>
           <p>
             Both reports will be kept. The most recent event determines the
-            current preference.
+            current{" "}
+            {review.current.data.kind === "Preference"
+              ? "preference"
+              : "report"}
+            .
           </p>
           <button
             className="primary wide"

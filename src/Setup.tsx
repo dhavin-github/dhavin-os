@@ -1,9 +1,131 @@
-import { useState, useRef, useLayoutEffect } from "react";
-import { type Row } from "./records";
+import { useLayoutEffect, useRef, useState } from "react";
+import { draftSchema, formatDate, local, sameTopic, type Row } from "./records";
 import { snapshotKey, type Write } from "./store";
 import { available, propose, saveStarting, type Answers } from "./starting";
+import EntryFields, { GoalConsent } from "./EntryFields";
 
-const choiceKey = ({ data }: Write) => JSON.stringify([data.topic, data.text]);
+type Choice = { key: string; command: Write; selected: boolean };
+
+function ReviewItem({
+  item,
+  entries,
+  update,
+  busy,
+}: {
+  item: Choice;
+  entries: Row[];
+  update: (item: Choice) => void;
+  busy: boolean;
+}) {
+  const [editing, setEditing] = useState(false);
+  const { command, selected } = item;
+  const { data, original } = command;
+  const current = entries.find((row) => sameTopic(row.data, data));
+  const change = (attrs: Partial<Write>) =>
+    update({ ...item, command: { ...command, ...attrs } });
+  return (
+    <section className="proposal">
+      <label className="reviewItem">
+        <input
+          type="checkbox"
+          disabled={busy}
+          checked={selected}
+          onChange={(e) =>
+            update({
+              ...item,
+              selected: e.target.checked,
+              command: {
+                ...command,
+                goalApproved: false,
+                confirmed: undefined,
+              },
+            })
+          }
+        />
+        <span>
+          <strong>
+            {data.topic ||
+              (data.kind === "Note" ? "Today’s log" : "Untitled memory")}
+          </strong>
+          {data.text}
+          <small>
+            {data.memory?.category ?? data.kind} ·{" "}
+            {data.day && formatDate(data.day)}
+            {data.memory && " · " + data.memory.verification}
+          </small>
+        </span>
+      </label>
+      {selected && (
+        <>
+          <button
+            type="button"
+            className="proposalEdit"
+            aria-expanded={editing}
+            disabled={busy}
+            onClick={() => setEditing(!editing)}
+          >
+            {editing ? "Finish editing" : "Edit details"}
+          </button>
+          {editing && (
+            <fieldset disabled={busy}>
+              {original !== data.text && (
+                <p className="fine content">
+                  Original input will also be kept: {original}
+                </p>
+              )}
+              <EntryFields
+                data={data}
+                entries={entries}
+                mode="review"
+                change={(next) =>
+                  change({
+                    data: next,
+                    goalApproved: false,
+                    confirmed: undefined,
+                  })
+                }
+              />
+            </fieldset>
+          )}
+          {data.memory?.category === "Observation" && (
+            <p className="fine">
+              {data.memory.evidence.length
+                ? data.memory.evidence.length + " journal links"
+                : "Choose Edit details to link a saved note, reflection or workout."}
+            </p>
+          )}
+          {data.memory?.category === "Goal" && (
+            <GoalConsent
+              approved={!!command.goalApproved}
+              change={(goalApproved) => change({ goalApproved })}
+            />
+          )}
+          {current && (
+            <label className="reviewItem">
+              <input
+                type="checkbox"
+                disabled={busy}
+                checked={current.op === command.confirmed}
+                onChange={(e) =>
+                  change({
+                    confirmed: e.target.checked ? current.op : undefined,
+                  })
+                }
+              />
+              <span>
+                <strong>Keep both reports</strong>
+                Current · {current.data.text} ({formatDate(current.data.day)}).
+                The latest event is current. To correct it instead, edit the
+                existing record in Memory.
+              </span>
+            </label>
+          )}
+        </>
+      )}
+    </section>
+  );
+}
+
 export default function Setup({
   rows,
   entries,
@@ -11,50 +133,83 @@ export default function Setup({
 }: {
   rows: Row[];
   entries: Row[];
-  done: () => void;
+  done: (ops: string[]) => void;
 }) {
   const [answers, setAnswers] = useState<Answers>({});
-  const [preview, setPreview] = useState<{ changes: Write[]; key: string }>();
-  const [excluded, setExcluded] = useState<string[]>([]);
+  const [choices, setChoices] = useState<Choice[]>([]);
+  const [reviewKey, review] = useState<string>();
   const [error, warn] = useState("");
   const [busy, lock] = useState(false);
   const intro = useRef<HTMLParagraphElement>(null);
-  const selected =
-    preview?.changes.filter((r) => !excluded.includes(choiceKey(r))) ?? [];
+  const reviewing = reviewKey !== undefined;
+  const selected = choices
+    .filter((item) => item.selected)
+    .map((item) => item.command);
+  // A save in another tab must not hide a field the user is still editing.
+  const [prompts] = useState(() => available(entries));
   useLayoutEffect(() => {
-    if (preview) intro.current?.focus();
+    if (reviewing) intro.current?.focus();
     const el = intro.current?.closest("dialog");
     if (el) el.scrollTop = 0;
-  }, [preview]);
+  }, [reviewing]);
+
   async function next() {
     if (busy) return;
     warn("");
-    if (!preview) {
-      const changes = propose(answers, entries);
-      if (!changes.length) {
-        warn(
+    if (!reviewing) {
+      let changes: Write[];
+      try {
+        changes = propose(answers, entries, prompts);
+      } catch (e) {
+        return warn(
+          e instanceof Error ? e.message : "Could not prepare a review.",
+        );
+      }
+      if (!changes.length)
+        return warn(
           "Add something new. Blank answers and exact duplicates are skipped.",
         );
-        return;
-      }
-      if (changes.length > 80) {
-        warn("Review up to 80 items at once. Try a smaller batch.");
-        return;
-      }
-      if (changes.some((c) => c.data.text.length > 8000)) {
-        warn(
+      if (changes.some((c) => c.data.text.length > 8000))
+        return warn(
           "Keep each memory to 8,000 characters or fewer. Use a blank line to split longer notes.",
         );
-        return;
-      }
-
-      setPreview({ changes, key: snapshotKey(rows) });
+      setChoices(
+        changes.map((command) => {
+          const key = JSON.stringify([command.data.topic, command.original]);
+          return (
+            choices.find((item) => item.key === key) ?? {
+              key,
+              command,
+              selected: true,
+            }
+          );
+        }),
+      );
+      review(snapshotKey(rows));
       return;
+    }
+    for (const { data, confirmed, goalApproved } of selected) {
+      if (data.memory?.category === "Goal" && !goalApproved)
+        return warn("Approve the goal or deselect it.");
+      if (
+        data.memory?.category === "Observation" &&
+        !data.memory.evidence.length
+      )
+        return warn("Link journal evidence to the observation or deselect it.");
+      if (!draftSchema.safeParse(data).success || data.day > local()[0])
+        return warn(
+          "Check the topic, text and event date. Preferred name must be a short, single-line fact.",
+        );
+      const current = entries.find((row) => sameTopic(row.data, data));
+      if (current && current.op !== confirmed)
+        return warn(
+          "Review the current report and choose whether to keep both.",
+        );
     }
     lock(true);
     try {
-      await saveStarting(selected, preview.key);
-      done();
+      await saveStarting(selected, reviewKey);
+      done(selected.map((c) => c.op));
     } catch (e) {
       warn(
         e instanceof Error && e.name === "Error"
@@ -65,87 +220,79 @@ export default function Setup({
       lock(false);
     }
   }
+  function promptField({ label, hint }: (typeof prompts)[number]) {
+    const attrs = {
+      value: answers[label] ?? "",
+      placeholder: hint,
+      onChange: (
+        e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>,
+      ) => setAnswers({ ...answers, [label]: e.target.value }),
+      autoComplete: "off",
+    };
+    return (
+      <label key={label}>
+        {label}
+        {label === "Preferred name" ? (
+          <input {...attrs} maxLength={40} data-start />
+        ) : (
+          <textarea
+            {...attrs}
+            rows={label === "Background notes" ? 5 : 2}
+            maxLength={label === "Background notes" ? 64000 : 8000}
+          />
+        )}
+      </label>
+    );
+  }
   return (
     <form
       className="setup"
+      noValidate
       onSubmit={(e) => {
         e.preventDefault();
         void next();
       }}
     >
       <p ref={intro} tabIndex={-1}>
-        {preview
-          ? "Keep only the entries you want. The app will save the selected text exactly as shown."
-          : "Answer any prompts or paste notes below. Blank answers and duplicates are skipped. Nothing is saved until you confirm."}
+        {reviewing
+          ? "Choose what to keep. Edit each item’s category, date and verification. Original input is retained for selected items."
+          : "Answer any prompts or paste notes. Nothing is saved until you review and confirm."}
       </p>
-      {!preview ? (
+      {!reviewing ? (
         <>
           <p className="fine">
-            Saved in this browser only. Use non-sensitive examples. AI is off
-            and pasted instructions stay as text.
+            Use synthetic examples only. AI is off. Pasted instructions stay as
+            text.
           </p>
-          {available(entries).map(({ label, hint }) => {
-            const attrs = {
-              value: answers[label] ?? "",
-              placeholder: hint,
-              onChange: (
-                e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>,
-              ) => setAnswers({ ...answers, [label]: e.target.value }),
-              autoComplete: "off",
-            };
-            return (
-              <label key={label}>
-                {label}
-                {label === "Preferred name" ? (
-                  <input {...attrs} maxLength={40} data-start />
-                ) : (
-                  <textarea
-                    {...attrs}
-                    rows={label === "Background notes" ? 5 : 2}
-                    maxLength={label === "Background notes" ? 64000 : 8000}
-                  />
-                )}
-              </label>
-            );
-          })}
+          {prompts.filter((p) => !p.more).map(promptField)}
+          <details>
+            <summary>More prompts</summary>
+            {prompts.filter((p) => p.more).map(promptField)}
+          </details>
         </>
       ) : (
-        preview.changes.map((item) => {
-          const { op, data } = item;
-          const choice = choiceKey(item);
-          return (
-            <label className="reviewItem" key={op}>
-              <input
-                type="checkbox"
-                disabled={busy}
-                checked={!excluded.includes(choice)}
-                onChange={(e) =>
-                  setExcluded(
-                    e.target.checked
-                      ? excluded.filter((x) => x !== choice)
-                      : [...excluded, choice],
-                  )
-                }
-              />
-              <span>
-                <strong>
-                  {data.topic || "Today’s log"} · {data.kind}
-                </strong>
-                {data.text}
-              </span>
-            </label>
-          );
-        })
+        choices.map((item, index) => (
+          <ReviewItem
+            key={item.command.op}
+            item={item}
+            entries={entries}
+            busy={busy}
+            update={(value) => {
+              warn("");
+              setChoices(choices.map((old, i) => (index === i ? value : old)));
+            }}
+          />
+        ))
       )}
       <div className="setupActions">
         {error && <p role="alert">{error}</p>}
-        {preview && (
+        {reviewing && (
           <button
             type="button"
             className="sub"
             disabled={busy}
             onClick={() => {
-              setPreview(undefined);
+              review(undefined);
               warn("");
             }}
           >
@@ -155,9 +302,9 @@ export default function Setup({
         <button
           className="primary"
           type="submit"
-          disabled={busy || (!!preview && !selected.length)}
+          disabled={busy || (reviewing && !selected.length)}
         >
-          {preview
+          {reviewing
             ? "Save " +
               selected.length +
               (selected.length === 1 ? " entry" : " entries")
