@@ -2,6 +2,42 @@
 
 **Ready for synthetic evaluation. Hold real personal use and release.**
 
+## Gate 3B — Personal memory and onboarding
+
+**2026-12-26 · Windows 11 x64 · synthetic inputs only.** Based on Gate 3A
+at f94605d. Node 24.13.0, Playwright 1.66.1 and installed Chrome
+159.0.8154.113. The browser checks used the production build on an isolated
+loopback origin, not the development server or the owner's profile.
+
+| Check | Observed |
+| --- | --- |
+| TypeScript and production build | Passed. The service worker precached 14 entries. No new runtime dependencies. |
+| Vitest | 36/36 passed. Includes all 14 categories, input and event dates, verification, explicit goal approval, exact retries, stale edits, batch rollback, evidence validation, versioned exports and recovery. |
+| Independent full Playwright runs | 24/24 three times (30.1, 28.9 and 46.7 s). No skips, retries, arbitrary sleeps or timeout increases. |
+| Separate offline run | 4/4 with one worker. Cold page and capture, complete browser restart, starting context, and offline memory filtering and source inspection after reload. Chrome offline emulation, not physical airplane mode. |
+| Legacy upgrade drill | Production Gate 2 to 3B on one disposable origin with service workers blocked for this drill only. All eight exported revisions matched after upgrade. Added a ninth, restored the older encrypted backup and compared all eight again after reload. The matching file then verified without replacement. |
+| Typed evidence recovery | Linked an observation to a reflection, corrected the reflection, then restored an encrypted backup to a clean browser profile. The journal showed the correction; the observation displayed the original text and a changed-source warning. |
+| Narrow screen and keyboard | At 320 CSS pixels, edited a pasted proposal, excluded another, saved two items, reopened offline and filtered by category, verification and search. The memory list had no horizontal overflow or axe violations under the tested WCAG 2.0/2.1 A/AA tags. Escape returned focus to the selected memory. |
+
+Review found two independent draft-loss risks. Saving a new preference from
+Today could clear unrelated composer text. A matching save in another tab could
+hide an open onboarding field. The composer now clears only for its own saves,
+and open prompts stay stable while the conflict check uses current records.
+Both scenarios have browser regressions. A separate undo check left the earlier
+journal entry active and retained all five revisions. A unit test changed the
+second item before undo and verified no partial change to the batch.
+
+**Scope:** A06 covers reports, corrections, sources and undo. A05 and A08–11
+have evidence for the implemented features only. Review the
+[synthetic walkthrough](../README.md#starting-memory) and
+[memory contract](foundation.md#gate-3b-memory). Confirmation is a user
+assertion; linked evidence does not prove a pattern. Conflicts use matching
+category and topic, not semantic inference. No conversation store exists yet,
+so private conversation exclusion remains pending. Physical S23, screen reader,
+large-history and live service-worker upgrade checks remain open. Browser data
+is not encrypted at rest by the app. No later modules or release are approved
+by these results.
+
 ## Gate 3A — Windows verification
 
 **2026-12-26 · synthetic inputs only.** Windows 11 x64, Node 24.13.0,
@@ -67,7 +103,7 @@ later-module coverage are pending. No sensitive-use or release sign-off.
 Same-origin storage is unencrypted and subject to clearing. History is still
 loaded in memory; the encrypted file limit is 32 MiB. Full-scale performance,
 power loss, live service-worker upgrades, screen readers and inference benchmarks
-remain unverified. Gate 3B has not started.
+remain unverified.
 
 ## Gate 2 evidence (historical)
 

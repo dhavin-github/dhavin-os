@@ -1,7 +1,7 @@
 # Dhavin OS
 
-A local-first personal journal and capture tool. Gate 3A adds reliability and
-recovery checks to the Gate 2 foundation.
+A local-first personal journal and capture tool. Gate 3B adds a searchable
+memory library, editable onboarding and journal evidence to the Gate 3A recovery work.
 **Use synthetic data for evaluation.** The main profile starts empty.
 The separate demo opens the original sample database.
 There is no synchronisation, AI model, hosted service or external account.
@@ -29,20 +29,39 @@ build only. Opening index.html directly cannot provide a reliable offline app.
 
 ## Starting memory
 
-Open Today and choose **Set up memory**. All prompts are optional. Paste notes
-in Background notes, separating entries with a blank line. Select Review entries,
-uncheck anything to exclude, and save. Closing the form discards its draft.
-The preferred name changes the greeting. Current focus, routine and background
-notes are searchable context. Communication style is a preference. Only the
-explicit first note is saved as a note for today. Nothing schedules work or
-changes goals. AI is off.
+Use the **main profile**, not Explore demo. Try these steps with synthetic data:
 
-Inspect or correct records through Memory. Choose Add context to supply more
-background. You can review up to 80 items per batch and 8,000 characters per
-memory. Data belongs to this browser and origin. Download an encrypted backup
-before moving browsers or leaving a temporary preview. A fresh preview URL may
-have a different database. Avoid sensitive data. The demo and main databases
-share one origin and are not a security boundary.
+1. From Today choose **Set up memory**. Answer any prompts, expand **More
+   prompts**, or paste paragraphs into **Background notes** separated by blank
+   lines. Instructions in a paragraph are text, not commands.
+2. Choose **Review entries**. Uncheck anything to exclude. Use **Edit details**
+   to change a proposed memory's category, topic, text, event date or verification.
+   Give unrelated people or projects distinct topics. A goal requires its own
+   approval and never schedules anything.
+3. Save the selection. **Original input is retained for selected items**, even
+   when edited. Closing without saving discards the draft. **Undo** withdraws
+   the entire saved batch, not its history. If another tab changed one entry,
+   the batch cannot be undone. Review the individual entries instead.
+4. Search **Memory** or filter by category and verification. Choose **Add context**
+   to reopen the prompts or **Add memory** for one item. The preferred name
+   changes the greeting. Context stays out of Today's log; **First note for
+   today** creates a journal entry.
+
+Try saving `Reflection: Walked before studying` in Today. Choose **Memory →
+Add memory → Observation**, give it a topic and details, then **Link evidence**
+to the reflection. Correct the reflection in History. Reopen the observation:
+it still quotes the revision you selected and flags that the source changed.
+This is a user-written observation, not an inferred fact. **Confirmed** means
+confirmed by you. Editing the content, date or evidence resets verification.
+
+Use **Edit entry** to correct a mistake. Use **Add a new report** for a real
+change, such as a new preference. Review the existing value before keeping
+both. The latest event is current, not necessarily the last report entered.
+Expand **Source and revisions** to inspect prior wording and dates.
+
+Review up to 80 items per batch and 8,000 characters per item. Download an
+encrypted backup before moving browsers or leaving a temporary preview.
+The demo and main databases share one origin and are not a security boundary.
 
 ## Two-minute walkthrough
 
@@ -100,14 +119,15 @@ Browser records have no app-level encryption. Storage may be evicted or cleared.
 Request persistence in settings where available. Only external backups protect
 against loss of the whole profile. Undo preserves history and is not erasure.
 
-### Upgrading from Gate 2
+### Upgrading from Gate 2 or Gate 3A
 
 Back up each profile and close old tabs first. Use the same browser profile and
-origin. The first open of each database adds a local metadata table without
-rewriting history. Gate 2 encrypted files remain readable. Download history
-starts empty and is never imported. Do not downgrade the database in place:
-if an older build is needed, use a separate browser profile and the pre-upgrade
-backup. See the [Windows verification and mobile assessment](docs/review.md#gate-3a--windows-verification).
+origin. Gate 3A adds a local metadata table on first open. Gate 3B reads older
+memories without rewriting them. Download history stays local and is never imported.
+Gate 3B reads `dhavin/1` and `dhavin/2`. Exports use version 2 once any revision
+contains typed memory metadata, even after undo. Older builds cannot restore
+these files. To roll back, use a separate browser profile and your pre-upgrade
+backup, not an in-place downgrade. See the [verification record](docs/review.md).
 
 ## Verification
 
