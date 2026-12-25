@@ -51,3 +51,23 @@ implied by passing parser tests.
   another tab saves first. Retrying the same operation must not duplicate data.
 - Verify the greeting, context retrieval, correction, history search, review
   cancellation, narrow-screen layout, offline reload and encrypted round trip.
+
+## Gate 3A recovery contract
+
+- Save success follows transaction completion, not a change to a draft field.
+  Request strict IndexedDB durability. A failed write keeps the draft. Wait for
+  confirmation before leaving; a process killed during a write can abort it.
+- Keep the two database names. Only the original demo may seed or write a
+  Sample revision. Check the complete history (not just active heads) before
+  previewing and committing a restore. The legacy format identifies demo
+  histories by Sample provenance. This is accident prevention, not a security
+  boundary against someone able to rewrite the origin or re-author a file.
+- Dexie v2 retains the v1 revisions table and adds only recovery metadata.
+  An encrypted download request records its time and revision count after
+  comparing the exported snapshot with local history. Revisions only append;
+  replacement clears the receipt in the same transaction. Never include this
+  device-local state in an export or infer file existence from it.
+- Both sides use the dhavin/1 history validator. Compare shared operation IDs
+  against their immutable content. Identical files require no write. Otherwise
+  review counts, require explicit confirmation, and recheck local revision IDs
+  inside the transaction before clearing anything. Storage failure rolls back.
