@@ -1,13 +1,15 @@
 # Dhavin OS
 
-A local-first personal journal and capture tool. This is the Gate 2 foundation.
+A local-first personal journal and capture tool. Gate 3A adds reliability and
+recovery checks to the Gate 2 foundation.
 **Use synthetic data for evaluation.** The main profile starts empty.
 The separate demo opens the original sample database.
 There is no synchronisation, AI model, hosted service or external account.
 
 ## Run locally
 
-Use Node.js 24 LTS and npm. From the project root, run these commands in PowerShell or a terminal.
+Use Node.js 24 LTS (24.4+ for disposable browser test profiles) and npm.
+From the project root, run these commands in PowerShell or a terminal.
 
 ```sh
 npm ci
@@ -71,11 +73,20 @@ Keyboard dictation depends on the keyboard provider and may leave the device.
 
 ## Backup and recovery drill
 
+Data & privacy reports browser persistence and, where supported, estimated
+usage for the whole origin. The last encrypted download **request** is local
+to the selected profile. It cannot prove a file was saved or kept. A new
+revision, including undo, makes that request out of date. Exporting readable
+JSON does not count. For a non-destructive check, open Restore and review the
+file in the original profile. If all revisions match, no replacement is offered.
+
 1. In Data & privacy, choose Back up. Use a unique passphrase of at least 12
    characters. Store it separately. Copy the downloaded .dhavin file off-device.
-2. Open the same build in a new normal browser profile. Choose Restore, select
-   the backup, enter its passphrase and review the timestamp and counts.
-3. Confirm replacement only after checking the target. This replaces all local
+2. Open the same build in a new normal browser profile. Select the same mode
+   (personal or demo). Choose Restore, select the backup, enter its passphrase
+   and review the timestamp and counts.
+3. Confirm replacement only after checking the target. If history exists, check
+   the acknowledgement before choosing Replace local data. This replaces all local
    revisions, including edits. The operation is atomic. It does not merge data.
 4. Reload and compare active entries, dates, sources and revisions. A wrong
    passphrase, corrupt file or intervening write should prevent replacement.
@@ -88,6 +99,15 @@ private text including undone records. It cannot be imported. Keep exports out o
 Browser records have no app-level encryption. Storage may be evicted or cleared.
 Request persistence in settings where available. Only external backups protect
 against loss of the whole profile. Undo preserves history and is not erasure.
+
+### Upgrading from Gate 2
+
+Back up each profile and close old tabs first. Use the same browser profile and
+origin. The first open of each database adds a local metadata table without
+rewriting history. Gate 2 encrypted files remain readable. Download history
+starts empty and is never imported. Do not downgrade the database in place:
+if an older build is needed, use a separate browser profile and the pre-upgrade
+backup. See the [Windows verification and mobile assessment](docs/review.md#gate-3a--windows-verification).
 
 ## Verification
 

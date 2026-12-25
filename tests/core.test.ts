@@ -10,7 +10,8 @@ import {
 import {
   write,
   uuid,
-  db,
+  profile as db,
+  demoStore,
   snapshotKey,
   startDemo,
   PreferenceReview,
@@ -19,6 +20,7 @@ import { encrypt, decrypt, readable, validate, restore } from "../src/backup";
 
 afterEach(async () => {
   await db.revisions.clear();
+  await demoStore.revisions.clear();
 });
 const list = () => db.revisions.toArray();
 const note: Draft = {
@@ -62,8 +64,13 @@ it("treats imperative text inside notes as inert", () =>
 it("seeds once and allows repeated genuine events while deduplicating retries", async () => {
   await Promise.all([startDemo(), startDemo()]);
   const op = command();
-  await Promise.all([write(op), write(op), write(command())]);
-  expect(await list()).toHaveLength(7);
+  await Promise.all([
+    write(op, demoStore),
+    write(op, demoStore),
+    write(command(), demoStore),
+  ]);
+  expect(await demoStore.revisions.count()).toBe(7);
+  expect(await list()).toEqual([]);
 });
 it("preserves preference evidence across a change, a correction and undo", async () => {
   const old = interpret("I prefer morning workouts.")!;

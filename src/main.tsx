@@ -30,7 +30,7 @@ import {
   type Row,
 } from "./records";
 import {
-  db,
+  demoStore,
   startDemo,
   profile,
   uuid,
@@ -43,8 +43,11 @@ import Setup from "./Setup";
 import Recovery from "./Recovery";
 import "./styles.css";
 
-const demo = new URLSearchParams(window.location.search).get("demo") === "1";
-const store = demo ? db : profile;
+const store =
+  new URLSearchParams(window.location.search).get("demo") === "1"
+    ? demoStore
+    : profile;
+const demo = store.demo;
 type Page = "Today" | "History" | "Memory";
 type View =
   | { type: "help" | "settings" | "setup" }
@@ -146,6 +149,7 @@ function App() {
     if (writing.current) return;
     writing.current = true;
     lock(true);
+    notify(undefined);
     warn("");
     try {
       const row = await write(cmd, store);
@@ -503,6 +507,11 @@ function App() {
         </footer>
         {!view && error && <p role="alert">{error}</p>}
       </main>
+      {busy && !view && (
+        <div className="toast" role="status">
+          Saving…
+        </div>
+      )}
       {status && !view && !review && (
         <div className="toast" role="status">
           <Check size={17} />
@@ -582,7 +591,6 @@ function App() {
           {view.type === "settings" && (
             <Recovery
               store={store}
-              demo={demo}
               rows={rows}
               done={() => {
                 close();

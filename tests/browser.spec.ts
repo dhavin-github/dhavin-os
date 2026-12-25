@@ -1,5 +1,7 @@
 import { chromium, test, expect, type Page } from "@playwright/test";
 import { AxeBuilder } from "@axe-core/playwright";
+import { mkdtempDisposable } from "node:fs/promises";
+import { join } from "node:path";
 
 const button = (p: Page, name: string) =>
   p.getByRole("button", { name, exact: true });
@@ -7,6 +9,14 @@ async function command(p: Page, text: string) {
   const input = p.getByLabel("Capture an entry");
   await input.fill(text);
   await input.press("Enter");
+}
+// Draft text is also visible in the composer/editor before IndexedDB commits.
+async function expectSaved(p: Page, text: string, action = "Saved") {
+  await expect(p.getByRole("status")).toContainText(action + " ·");
+  await expect(p.getByRole("dialog")).toHaveCount(0);
+  await expect(
+    p.locator(".entry").getByText(text, { exact: true }),
+  ).toBeVisible();
 }
 async function landing(p: Page) {
   await p.goto("/?demo=1");
@@ -27,10 +37,13 @@ test("keyboard capture, unsupported requests, undo and correction evidence", asy
     await expect(page.locator(".entry")).toHaveCount(3);
   }
   await command(page, "Note: one");
+  await expectSaved(page, "one");
   await expect(page.locator(".entry")).toHaveCount(4);
   await button(page, "Undo").press("Enter");
+  await expect(page.getByRole("status")).toContainText("Change undone");
   await expect(page.locator(".entry")).toHaveCount(3);
   await command(page, "Reflection: testing the keyboard");
+  await expectSaved(page, "testing the keyboard");
   await page
     .getByRole("button", { name: /testing the keyboard/ })
     .press("Enter");
@@ -39,13 +52,17 @@ test("keyboard capture, unsupported requests, undo and correction evidence", asy
   await page.keyboard.press("Control+a");
   await page.keyboard.type("Corrected words");
   await button(page, "Save changes").press("Enter");
-  await expect(page.getByText("Corrected words")).toBeVisible();
+  await expectSaved(page, "Corrected words", "Updated");
   await page.reload();
   await button(page, "History").press("Enter");
   await page.getByLabel("Search entries").fill("corrected");
   await expect(page.locator(".entry")).toHaveCount(1);
   await page.locator(".entry").press("Enter");
   await page.locator("summary").press("Enter");
+  await expect(page.locator(".revision b")).toHaveText([
+    "Correction · v2",
+    "Command · v1",
+  ]);
   await expect(
     page.getByText("Input · Reflection: testing the keyboard"),
   ).toBeVisible();
@@ -90,7 +107,7 @@ test("offline cold page and manual capture with no external requests", async ({
   await button(other, "Note").click();
   await other.getByLabel("Details").fill("Offline note");
   await button(other, "Save entry").click();
-  await expect(other.getByText("Offline note")).toBeVisible();
+  await expectSaved(other, "Offline note");
   await other.reload();
   await button(other, "History").click();
   await expect(other.getByText("Offline note")).toBeVisible();
@@ -103,7 +120,7 @@ test("encrypted download and restore across isolated browser profiles", async ({
   const pass = "synthetic-words-only";
   await landing(page);
   await command(page, "Note: across profiles");
-  await expect(page.getByText("across profiles")).toBeVisible();
+  await expectSaved(page, "across profiles");
   await button(page, "Data and privacy settings").click();
   await page.getByLabel("Passphrase", { exact: true }).fill(pass);
   await page.getByLabel("Confirm passphrase").fill(pass);
@@ -122,6 +139,12 @@ test("encrypted download and restore across isolated browser profiles", async ({
   await button(clean, "Review backup").click();
   await expect(clean.getByText(/Replace all/)).toBeVisible();
   await expect(clean.locator(".entry")).toHaveCount(3);
+  await button(clean, "Replace local data").click();
+  await expect(clean.getByRole("checkbox")).not.toBeChecked();
+  await expect(clean.locator(".entry")).toHaveCount(3);
+  await clean
+    .getByRole("checkbox", { name: /Replace my current history/ })
+    .check();
   await button(clean, "Replace local data").click();
   await expect(clean.getByText("across profiles")).toBeVisible();
   await clean.reload();
@@ -150,7 +173,7 @@ for (const width of [320, 390, 768, 1366]) {
     await button(page, "Reflection").click();
     await page.getByLabel("Details").fill("Works on mobile");
     await button(page, "Save entry").click();
-    await expect(page.getByText("Works on mobile")).toBeVisible();
+    await expectSaved(page, "Works on mobile");
   });
 }
 test("manual preference review is labelled and corrections retain the topic", async ({
@@ -177,9 +200,12 @@ test("manual preference review is labelled and corrections retain the topic", as
   await expect(page.getByLabel("Topic")).not.toBeEditable();
 });
 test("a browser process restart retains the shell and journal offline", async ({}, info) => {
-  const dir = info.outputPath("synthetic-browser-profile");
+  // Keep Chromium's nested service-worker cache paths short on Windows.
+  await using dir = await mkdtempDisposable(
+    join(info.project.outputDir, "pw-"),
+  );
   const launch = (offline: boolean) =>
-    chromium.launchPersistentContext(dir, {
+    chromium.launchPersistentContext(dir.path, {
       offline,
       executablePath: process.env.CHROMIUM_PATH,
     });
@@ -192,7 +218,7 @@ test("a browser process restart retains the shell and journal offline", async ({
       await navigator.serviceWorker.ready;
     });
     await command(page, "Note: persists on disk");
-    await expect(page.getByText("persists on disk")).toBeVisible();
+    await expectSaved(page, "persists on disk");
   } finally {
     await original.close();
   }
@@ -200,9 +226,17 @@ test("a browser process restart retains the shell and journal offline", async ({
   try {
     const page = await reopened.newPage();
     await page.goto(url);
-    await expect(page.getByText("persists on disk")).toBeVisible();
+    await expect(page.getByText("Offline", { exact: true })).toBeVisible();
+    await expect(
+      page.locator(".entry").getByText("persists on disk"),
+    ).toBeVisible();
     await command(page, "Reflection: back offline");
-    await expect(page.getByText("back offline")).toBeVisible();
+    await expectSaved(page, "back offline");
+    await page.reload();
+    await expect(page.locator(".entry")).toHaveCount(5);
+    await expect(
+      page.locator(".entry").getByText("back offline"),
+    ).toBeVisible();
   } finally {
     await reopened.close();
   }

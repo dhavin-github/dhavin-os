@@ -1,5 +1,17 @@
 # Changelog
 
+## Unreleased — Gate 3A
+
+- Wait for confirmed writes before reload and offline restart checks. Use short,
+  disposable Chromium profile paths on Windows and show pending journal saves.
+- Add local backup request history and storage estimates without rewriting
+  existing revisions. Show changes since the last encrypted download request.
+- Validate history before encryption, compare matching files without replacing
+  data, require acknowledgement for nonempty replacements, and reject profile
+  mismatches or conflicting operation IDs in the storage layer.
+- Exercise v1 upgrades, failed writes, cross-tab review invalidation, both
+  profile boundaries, keyboard recovery and an encrypted personal round trip.
+
 ## Unreleased — Gate 2
 
 - Added a local synthetic profile, dashboard, history and versioned preferences.

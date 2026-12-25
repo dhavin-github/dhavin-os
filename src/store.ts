@@ -10,15 +10,28 @@ import {
   type Row,
 } from "./records";
 
+const demoName = "dhavin-foundation";
+type BackupRequest = {
+  key: "lastBackup";
+  requested: string;
+  revisions: number;
+};
+
 export class Journal extends Dexie {
   revisions!: Table<Row, string>;
-  constructor(name = "dhavin-foundation") {
-    super(name);
+  recovery!: Table<BackupRequest, BackupRequest["key"]>;
+  constructor(name: string) {
+    super(name, { chromeTransactionDurability: "strict" });
     this.version(1).stores({ revisions: "op,&[id+rev],id" });
+    // Additive migration: never regenerate a revision, identifier or index.
+    this.version(2).stores({ recovery: "key" });
+  }
+  get demo() {
+    return this.name === demoName;
   }
 }
 // Keep the original seeded database available only under the demo link.
-export const db = new Journal();
+export const demoStore = new Journal(demoName);
 export const profile = new Journal("dhavin-profile");
 export const uuid = () => crypto.randomUUID();
 export const snapshotKey = (rows: Row[]) =>
@@ -40,9 +53,11 @@ export class PreferenceReview extends Error {
     super("Review the previous preference first.");
   }
 }
-export function write(command: Write, store = db) {
+export function write(command: Write, store = profile) {
   return store.transaction("rw", store.revisions, async () => {
     const { op, source, previous } = command;
+    if (source === "Sample" && !store.demo)
+      throw Error("Sample entries belong only in the demo.");
     const table = store.revisions;
     const prior = await table.get(op);
     if (prior) return prior;
@@ -58,6 +73,8 @@ export function write(command: Write, store = db) {
       if (
         !last?.active ||
         last.op !== previous.op ||
+        last.rev !== previous.rev ||
+        last.created !== previous.created ||
         last.data.kind !== data.kind ||
         last.data.topic !== data.topic
       )
@@ -91,7 +108,8 @@ export function write(command: Write, store = db) {
     return row;
   });
 }
-export async function startDemo(store = db) {
+export async function startDemo(store = demoStore) {
+  if (!store.demo) throw Error("Sample entries belong only in the demo.");
   await store.transaction("rw", store.revisions, async () => {
     if (await store.revisions.count()) return;
     const [today, now] = local();
