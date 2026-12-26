@@ -27,6 +27,25 @@ Press Ctrl+C to stop the server. Close all app tabs before checking a rebuilt ve
 For development use `npm run dev`. Service workers are enabled in the production
 build only. Opening index.html directly cannot provide a reliable offline app.
 
+## Getting to know me
+
+In the main profile, **Set up memory** or **Add context** opens optional
+onboarding. Use More prompts for a freeform introduction, interests, fitness,
+nutrition and other life areas. Skip by closing. **Pause until reload** keeps
+the draft only in this tab's memory. Reopen setup to continue. Saved context
+remains available on later visits; closed or reloaded drafts are not recovered.
+
+Choose or drop up to eight synthetic files. Check the local previews, then
+**Review entries**. Document paragraphs start unchecked. Select one, **Edit
+details**, give it a category and topic, and decide whether to retain an extra
+original excerpt. Only checked wording, format, paragraph number and a content
+fingerprint are saved by default for file passages. Accepting an unchanged
+paragraph saves that paragraph verbatim. Fingerprints can reveal matches and
+are not encryption. No file names, files or excluded passages go into history.
+Guided and pasted answers retain original input when selected. Review matching
+topics, approve goals separately, then save or undo the batch. This is text
+splitting and manual classification, not AI. See [limits](docs/extraction.md).
+
 ## Starting memory
 
 Use the **main profile**, not Explore demo. Try these steps with synthetic data:
@@ -124,7 +143,8 @@ against loss of the whole profile. Undo preserves history and is not erasure.
 Back up each profile and close old tabs first. Use the same browser profile and
 origin. Gate 3A adds a local metadata table on first open. Gate 3B reads older
 memories without rewriting them. Download history stays local and is never imported.
-Gate 3B reads `dhavin/1` and `dhavin/2`. Exports use version 2 once any revision
+This build also reads and writes `dhavin/3` for document references. Without
+document references, exports use version 2 once any revision
 contains typed memory metadata, even after undo. Older builds cannot restore
 these files. To roll back, use a separate browser profile and your pre-upgrade
 backup, not an in-place downgrade. See the [verification record](docs/review.md).

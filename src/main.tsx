@@ -41,7 +41,7 @@ import {
   type Write,
 } from "./store";
 import { Details, Editor, EntryList, Icon, Modal, describe } from "./controls";
-import Setup from "./Setup";
+import Setup, { type Resume } from "./Setup";
 import { undoStarting } from "./starting";
 import Memory from "./Memory";
 import Recovery from "./Recovery";
@@ -75,6 +75,7 @@ function App() {
   const entries = useMemo(() => latest(rows), [rows]);
   const [page, go] = useState<Page>("Today");
   const [text, setText] = useState("");
+  const [resume, pause] = useState<Resume>();
   const [view, setView] = useState<View>();
   const [error, warn] = useState("");
   const [unsupported, unknown] = useState(false);
@@ -104,7 +105,11 @@ function App() {
   )?.data.text;
   const setupButton = (
     <button className="primary" onClick={() => setView({ type: "setup" })}>
-      {context.length ? "Add context" : "Set up memory"}
+      {resume
+        ? "Resume onboarding"
+        : context.length
+          ? "Add context"
+          : "Set up memory"}
     </button>
   );
   const profileLink = (
@@ -129,6 +134,7 @@ function App() {
     };
   }, []);
   function close() {
+    if (view?.type === "setup") pause(undefined);
     setView(undefined);
     warn("");
     check(undefined);
@@ -287,7 +293,7 @@ function App() {
     );
   const title =
     view?.type === "setup"
-      ? "Starting memory"
+      ? "Getting to know me"
       : view?.type === "entry"
         ? view.row.data.kind === "Context"
           ? "Memory"
@@ -426,7 +432,7 @@ function App() {
             {!demo && !context.length && (
               <section className="startCard">
                 <div>
-                  <h2>What should I remember?</h2>
+                  <h2>Getting to know me</h2>
                   <p>
                     Start with a few prompts or paste your notes. Review each
                     item before saving.
@@ -607,6 +613,11 @@ function App() {
           )}
           {view.type === "setup" && !demo && (
             <Setup
+              resume={resume}
+              pause={(s) => {
+                pause(s);
+                setView(undefined);
+              }}
               rows={rows}
               entries={entries}
               done={(batch) => {
@@ -623,6 +634,7 @@ function App() {
               done={() => {
                 close();
                 change("Today");
+                pause(undefined);
                 notify({ message: "Backup restored" });
               }}
             />

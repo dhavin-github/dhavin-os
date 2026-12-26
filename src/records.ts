@@ -72,6 +72,15 @@ export const draftSchema = z
     text: z.string().trim().min(1).max(8000),
     topic: z.string().trim().max(80),
     memory: memorySchema.optional(),
+    document: z
+      .strictObject({
+        format: z.enum(["TXT", "MD", "JSON", "PDF", "DOCX"]),
+        part: z.int().min(1).max(80),
+        fingerprint: z.string().regex(/^[a-f0-9]{64}$/),
+        quoted: z.boolean(),
+        edited: z.boolean(),
+      })
+      .optional(),
     day: z.iso.date(),
     time: z
       .string()
@@ -81,6 +90,7 @@ export const draftSchema = z
   .refine(
     (d) =>
       d.day >= "1900-01-01" &&
+      (!d.document || !!d.memory) &&
       (!d.memory ||
         (d.memory.category === "Preference"
           ? d.kind === "Preference"

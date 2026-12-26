@@ -2,10 +2,17 @@ import { useLayoutEffect, useRef, useState } from "react";
 import { draftSchema, formatDate, local, sameTopic, type Row } from "./records";
 import { snapshotKey, type Write } from "./store";
 import { available, propose, saveStarting, type Answers } from "./starting";
+import { DocumentPicker } from "./DocumentPicker";
+import { fromDocuments, retention, type DocumentPreview } from "./documents";
 import EntryFields, { GoalConsent } from "./EntryFields";
 
 type Choice = { key: string; command: Write; selected: boolean };
 
+export type Resume = {
+  answers: Answers;
+  docs: DocumentPreview[];
+  choices: Choice[];
+};
 function ReviewItem({
   item,
   entries,
@@ -55,6 +62,15 @@ function ReviewItem({
           </small>
         </span>
       </label>
+      {data.document && (
+        <p className="fine">
+          {data.document.format} · paragraph {data.document.part} ·{" "}
+          {data.document.fingerprint.slice(0, 8)} ·{" "}
+          {data.text !== original
+            ? "Edited interpretation"
+            : "Source statement"}
+        </p>
+      )}
       {selected && (
         <>
           <button
@@ -68,7 +84,7 @@ function ReviewItem({
           </button>
           {editing && (
             <fieldset disabled={busy}>
-              {original !== data.text && (
+              {!data.document && original !== data.text && (
                 <p className="fine content">
                   Original input will also be kept: {original}
                 </p>
@@ -86,6 +102,24 @@ function ReviewItem({
                 }
               />
             </fieldset>
+          )}
+          {data.document && (
+            <label className="reviewItem">
+              <input
+                type="checkbox"
+                checked={data.document.quoted}
+                disabled={busy}
+                onChange={(e) =>
+                  change({
+                    data: {
+                      ...data,
+                      document: { ...data.document!, quoted: e.target.checked },
+                    },
+                  })
+                }
+              />
+              <span>Also retain original excerpt: {original}</span>
+            </label>
           )}
           {data.memory?.category === "Observation" && (
             <p className="fine">
@@ -130,13 +164,19 @@ export default function Setup({
   rows,
   entries,
   done,
+  resume,
+  pause,
 }: {
+  resume?: Resume;
+  pause: (state?: Resume) => void;
   rows: Row[];
   entries: Row[];
   done: (ops: string[]) => void;
 }) {
-  const [answers, setAnswers] = useState<Answers>({});
-  const [choices, setChoices] = useState<Choice[]>([]);
+  const [answers, setAnswers] = useState<Answers>(resume?.answers ?? {});
+  const [docs, setDocs] = useState<DocumentPreview[]>(resume?.docs ?? []);
+  const [skipped, skip] = useState(0);
+  const [choices, setChoices] = useState<Choice[]>(resume?.choices ?? []);
   const [reviewKey, review] = useState<string>();
   const [error, warn] = useState("");
   const [busy, lock] = useState(false);
@@ -146,7 +186,11 @@ export default function Setup({
     .filter((item) => item.selected)
     .map((item) => item.command);
   // A save in another tab must not hide a field the user is still editing.
-  const [prompts] = useState(() => available(entries));
+  const [prompts] = useState(() =>
+    available(
+      entries.filter((r) => !resume?.answers[r.data.topic as keyof Answers]),
+    ),
+  );
   useLayoutEffect(() => {
     if (reviewing) intro.current?.focus();
     const el = intro.current?.closest("dialog");
@@ -160,10 +204,19 @@ export default function Setup({
       let changes: Write[];
       try {
         changes = propose(answers, entries, prompts);
+        skip(0);
+        if (docs.length) {
+          lock(true);
+          const prepared = await fromDocuments(docs, entries, changes);
+          skip(prepared.skipped);
+          changes = prepared.changes;
+        }
       } catch (e) {
         return warn(
           e instanceof Error ? e.message : "Could not prepare a review.",
         );
+      } finally {
+        lock(false);
       }
       if (!changes.length)
         return warn(
@@ -175,12 +228,16 @@ export default function Setup({
         );
       setChoices(
         changes.map((command) => {
-          const key = JSON.stringify([command.data.topic, command.original]);
+          const key = JSON.stringify([
+            command.data.topic,
+            command.original,
+            command.data.document,
+          ]);
           return (
             choices.find((item) => item.key === key) ?? {
               key,
               command,
-              selected: true,
+              selected: !command.data.document,
             }
           );
         }),
@@ -208,7 +265,7 @@ export default function Setup({
     }
     lock(true);
     try {
-      await saveStarting(selected, reviewKey);
+      await saveStarting(selected.map(retention), reviewKey);
       done(selected.map((c) => c.op));
     } catch (e) {
       warn(
@@ -255,20 +312,59 @@ export default function Setup({
     >
       <p ref={intro} tabIndex={-1}>
         {reviewing
-          ? "Choose what to keep. Edit each item’s category, date and verification. Original input is retained for selected items."
+          ? "Choose what to keep. Edit each item’s category, date and verification. Guided answers keep original input. Document passages start unchecked; only approved wording and references are kept unless you opt into an excerpt."
           : "Answer any prompts or paste notes. Nothing is saved until you review and confirm."}
       </p>
+      {reviewing && skipped > 0 && (
+        <p className="fine">Skipped {skipped} duplicate document passages.</p>
+      )}
       {!reviewing ? (
         <>
           <p className="fine">
             Use synthetic examples only. AI is off. Pasted instructions stay as
             text.
           </p>
-          {prompts.filter((p) => !p.more).map(promptField)}
-          <details>
-            <summary>More prompts</summary>
-            {prompts.filter((p) => p.more).map(promptField)}
-          </details>
+          <button
+            type="button"
+            className="sub"
+            disabled={busy}
+            onClick={() => pause({ answers, docs, choices })}
+          >
+            Pause until reload
+          </button>
+          {entries.some(
+            (r) =>
+              r.data.memory ||
+              r.data.kind === "Context" ||
+              r.data.kind === "Preference",
+          ) && (
+            <details>
+              <summary>Review existing context</summary>
+              {entries
+                .filter(
+                  (r) =>
+                    r.data.kind === "Context" || r.data.kind === "Preference",
+                )
+                .map((r) => (
+                  <p key={r.op}>
+                    {r.data.topic} · {r.data.text}
+                  </p>
+                ))}
+            </details>
+          )}
+          <DocumentPicker
+            docs={docs}
+            change={setDocs}
+            busy={busy}
+            lock={lock}
+          />
+          <fieldset disabled={busy}>
+            {prompts.filter((p) => !p.more).map(promptField)}
+            <details>
+              <summary>More prompts</summary>
+              {prompts.filter((p) => p.more).map(promptField)}
+            </details>
+          </fieldset>
         </>
       ) : (
         choices.map((item, index) => (

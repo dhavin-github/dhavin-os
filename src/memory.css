@@ -1,3 +1,25 @@
+.setup fieldset {
+  border: 0;
+  padding: 0;
+  margin: 0;
+  min-width: 0;
+}
+.documents {
+  padding: 12px;
+  margin: 12px 0;
+  background: var(--soft);
+  border: 1px dashed var(--forest);
+  border-radius: 16px;
+  overflow-wrap: anywhere;
+}
+.documents label {
+  margin-top: 0;
+}
+.documents .content {
+  max-height: 28dvh;
+  overflow: auto;
+  font-size: 15px;
+}
 .memoryActions {
   display: flex;
   align-items: center;

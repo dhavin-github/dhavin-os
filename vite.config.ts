@@ -7,7 +7,7 @@ export default defineConfig({
     VitePWA({
       injectRegister: "script",
       workbox: {
-        globPatterns: ["**/*.{js,css,html,woff2,svg,png,webp,webmanifest}"],
+        globPatterns: ["**/*.{js,mjs,css,html,woff2,svg,png,webp,webmanifest}"],
         cleanupOutdatedCaches: true,
       },
       manifest: {
@@ -27,6 +27,9 @@ export default defineConfig({
   ],
   preview: {
     headers: {
+      "Referrer-Policy": "no-referrer",
+      "X-Content-Type-Options": "nosniff",
+      "Permissions-Policy": "camera=(), geolocation=(), microphone=(self)",
       "Content-Security-Policy":
         "default-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'none'",
     },

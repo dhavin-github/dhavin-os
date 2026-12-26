@@ -2,7 +2,7 @@ import { z } from "zod";
 import { isMemory, memoryOf, rowSchema, type Row } from "./records";
 import { profile, snapshotKey, type Journal } from "./store";
 
-const format = z.enum(["dhavin/1", "dhavin/2"]);
+const format = z.enum(["dhavin/1", "dhavin/2", "dhavin/3"]);
 const plain = z.strictObject({
   format,
   exported: z.iso.datetime(),
@@ -16,7 +16,11 @@ const sealed = z.strictObject({
 });
 export const maxBytes = 32 * 1024 * 1024;
 const snapshot = (rows: Row[]) => ({
-  format: rows.some((r) => r.data.memory) ? "dhavin/2" : "dhavin/1",
+  format: rows.some((r) => r.data.document)
+    ? "dhavin/3"
+    : rows.some((r) => r.data.memory)
+      ? "dhavin/2"
+      : "dhavin/1",
   exported: new Date().toISOString(),
   rows,
 });
@@ -88,6 +92,8 @@ export function validate(value: unknown) {
   const backup = plain.parse(value);
   if (backup.format === "dhavin/1" && backup.rows.some((r) => r.data.memory))
     throw Error("Memory metadata requires a version 2 backup.");
+  if (backup.format !== "dhavin/3" && backup.rows.some((r) => r.data.document))
+    throw Error("Document references require version 3.");
   // References pin exact journal revisions, even after later corrections or undo.
   const evidence = new Set(
     backup.rows.filter((r) => r.active && !isMemory(r.data)).map((r) => r.op),
@@ -109,6 +115,8 @@ export function validate(value: unknown) {
       (last &&
         (!last.active ||
           last.created !== r.created ||
+          JSON.stringify(last.data.document) !==
+            JSON.stringify(r.data.document) ||
           last.data.kind !== r.data.kind ||
           memoryOf(last.data).category !== memoryOf(r.data).category ||
           last.data.topic !== r.data.topic)) ||

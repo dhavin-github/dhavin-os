@@ -50,5 +50,17 @@ models/
 *.bin
 *.pt
 *.pth
+*.wav
+*.webm
+*.mp3
+*.m4a
+*.ogg
+*.pdf
+*.docx
+imports-private/
+runtime/
+*.gguf*
+*.pyc
+*.dmp
 .venv/
 __pycache__/
