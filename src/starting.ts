@@ -57,6 +57,30 @@ const basic = [
 ] as const;
 const additional = [
   {
+    label: "Personal introduction",
+    hint: "Introduce yourself in your own words",
+    kind: "Context",
+    category: "Background",
+  },
+  {
+    label: "Fitness",
+    hint: "Activities you enjoy",
+    kind: "Context",
+    category: "Routine",
+  },
+  {
+    label: "Nutrition",
+    hint: "Food and meal preferences",
+    kind: "Preference",
+    category: "Preference",
+  },
+  {
+    label: "Interests",
+    hint: "What draws your attention?",
+    kind: "Context",
+    category: "Background",
+  },
+  {
     label: "Personal fact",
     hint: "Something useful to know about you",
     kind: "Context",
@@ -140,6 +164,12 @@ export function available(entries: Row[]) {
   );
 }
 function duplicate(a: Draft, b: Draft) {
+  if (
+    a.document &&
+    b.document &&
+    a.document.fingerprint === b.document.fingerprint
+  )
+    return true;
   return (
     a.kind === b.kind &&
     a.topic.toLowerCase() === b.topic.toLowerCase() &&

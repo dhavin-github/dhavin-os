@@ -86,6 +86,7 @@ export function write(command: Write, store = profile) {
         last.op !== previous.op ||
         last.rev !== previous.rev ||
         last.created !== previous.created ||
+        JSON.stringify(last.data.document) !== JSON.stringify(data.document) ||
         last.data.kind !== data.kind ||
         memoryOf(last.data).category !== memoryOf(data).category ||
         last.data.topic !== data.topic

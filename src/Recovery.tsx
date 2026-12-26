@@ -126,7 +126,8 @@ export default function Recovery({
     <>
       <p>
         {demo ? "Demo with sample entries." : "Local preview profile."} No sync.
-        Clearing site data can erase everything.
+        Clearing site data can erase everything. Backups are encrypted, but the
+        live browser database is not.
       </p>
       <p className="fine">
         Asia/Kolkata · {latest(rows).length} entries · {rows.length} revisions

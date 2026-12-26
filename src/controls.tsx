@@ -177,6 +177,18 @@ export function Details({
               <p>
                 {formatDate(r.data.day)} {r.data.time} · {describe(r.data)}
               </p>
+              {r.data.document && (
+                <p>
+                  Document · {r.data.document.format} · paragraph{" "}
+                  {r.data.document.part} ·{" "}
+                  {r.data.document.fingerprint.slice(0, 8)} ·{" "}
+                  {r.rev > 1
+                    ? "Revision"
+                    : r.data.document.edited
+                      ? "Edited interpretation"
+                      : "Source statement"}
+                </p>
+              )}
               {r.original !== r.data.text && <p>Input · {r.original}</p>}
               {memory && (
                 <p className="fine">
