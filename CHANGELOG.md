@@ -1,5 +1,13 @@
 # Changelog
 
+## Unreleased — Getting to know me
+
+- Preview selected TXT, Markdown, JSON, text PDF and DOCX files offline. Keep
+  approved wording and paragraph references, optionally original excerpts.
+- Resume paused answers in the current tab, detect duplicate passages through
+  corrections, and include document provenance in version 3 backups.
+- Add local extraction limits, preview privacy headers and storage warnings.
+
 ## Unreleased — Gate 3B
 
 - Add guided and free-text memory review with editable proposals, selective
