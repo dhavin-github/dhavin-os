@@ -1,5 +1,16 @@
 # Changelog
 
+## Unreleased — Daily records and planning
+
+- Record reflection context, optional mood, energy, travel, explicit inactivity,
+  custom workouts, duration, body weight and habit completions. Review repeated
+  activities and pin up to three habits.
+- Add measured foods, saved meals, recipes and independent serving snapshots.
+- Review Inbox ideas and Monday-first sessions. Require explicit approval to
+  book or move time and recheck overlaps inside the write transaction.
+- Extend recovery to version 4, check operation identity on retry, and reset
+  excerpt approval when replacing a selected document.
+
 ## Unreleased — Getting to know me
 
 - Preview selected TXT, Markdown, JSON, text PDF and DOCX files offline. Keep

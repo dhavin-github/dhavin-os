@@ -82,6 +82,31 @@ Review up to 80 items per batch and 8,000 characters per item. Download an
 encrypted backup before moving browsers or leaving a temporary preview.
 The demo and main databases share one origin and are not a security boundary.
 
+## Daily records (main profile)
+
+- **Workout** or **Reflection**: give a description and an event date. Optional
+  fields capture context, activity, body weight, mood and energy. A reflection
+  about an existing workout will not create an extra workout. **History → Day
+  summary** lists recorded journal entries for the selected day. Travel is
+  separate from both unknown activity and an explicit report of no exercise.
+- **More → Habits**: add a name and pin up to three habits. Use the habit button
+  to log once per date, or use the pinned button on Today. Undo appends history.
+- **More → Nutrition**: create labelled ingredients with preparation state and
+  measured household portions. Blank nutrients stay unknown. A recipe or saved
+  meal copies the ingredients, and a logged serving owns a separate snapshot.
+  Choose **Try sample shake → Save recipe** only for synthetic evaluation.
+  The sample numbers are deliberately fictional. Never use them as dietary data.
+- **Inbox**: enter one idea per line. Select Review ideas; edit, accept, reject
+  or keep each in Inbox. Unkept drafts disappear on leaving. Optional date prefix:
+  `2026-12-31 15:00 | Field study`. Natural-language dates do not book time.
+- **Week**: propose sessions on selected weekdays and approve each individually.
+  Add Fixed or Protected blocks explicitly. If extending a lab overlaps a
+  flexible session, review the suggested move before approving the lab change
+  separately. Approving one does not commit the other.
+
+Backups with these record types require a version 4 reader. Keep a pre-upgrade
+backup; do not open an upgraded history with an older build.
+
 ## Two-minute walkthrough
 
 Choose **Explore demo** for the sample walkthrough. Existing foundation records
