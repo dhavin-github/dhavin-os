@@ -1,8 +1,10 @@
 import { z } from "zod";
-import { isMemory, memoryOf, rowSchema, type Row } from "./records";
+import { validateTaskHistory } from "./planner/domain";
+import { validateHabits, isJournal } from "./daily";
+import { latest, memoryOf, rowSchema, type Row } from "./records";
 import { profile, snapshotKey, type Journal } from "./store";
 
-const format = z.enum(["dhavin/1", "dhavin/2", "dhavin/3"]);
+const format = z.enum(["dhavin/1", "dhavin/2", "dhavin/3", "dhavin/4"]);
 const plain = z.strictObject({
   format,
   exported: z.iso.datetime(),
@@ -15,12 +17,18 @@ const sealed = z.strictObject({
   cipher: z.base64(),
 });
 export const maxBytes = 32 * 1024 * 1024;
+const extended = (r: Row) =>
+  !["Context", "Preference", "Note", "Workout", "Reflection"].includes(
+    r.data.kind,
+  ) || !!r.data.journal;
 const snapshot = (rows: Row[]) => ({
-  format: rows.some((r) => r.data.document)
-    ? "dhavin/3"
-    : rows.some((r) => r.data.memory)
-      ? "dhavin/2"
-      : "dhavin/1",
+  format: rows.some(extended)
+    ? "dhavin/4"
+    : rows.some((r) => r.data.document)
+      ? "dhavin/3"
+      : rows.some((r) => r.data.memory)
+        ? "dhavin/2"
+        : "dhavin/1",
   exported: new Date().toISOString(),
   rows,
 });
@@ -92,11 +100,16 @@ export function validate(value: unknown) {
   const backup = plain.parse(value);
   if (backup.format === "dhavin/1" && backup.rows.some((r) => r.data.memory))
     throw Error("Memory metadata requires a version 2 backup.");
-  if (backup.format !== "dhavin/3" && backup.rows.some((r) => r.data.document))
+  if (backup.format !== "dhavin/4" && backup.rows.some(extended))
+    throw Error("Daily records require version 4.");
+  if (
+    !["dhavin/3", "dhavin/4"].includes(backup.format) &&
+    backup.rows.some((r) => r.data.document)
+  )
     throw Error("Document references require version 3.");
   // References pin exact journal revisions, even after later corrections or undo.
   const evidence = new Set(
-    backup.rows.filter((r) => r.active && !isMemory(r.data)).map((r) => r.op),
+    backup.rows.filter((r) => r.active && isJournal(r.data)).map((r) => r.op),
   );
   const ops = new Set<string>();
   const heads = new Map<string, Row>();
@@ -118,6 +131,8 @@ export function validate(value: unknown) {
           JSON.stringify(last.data.document) !==
             JSON.stringify(r.data.document) ||
           last.data.kind !== r.data.kind ||
+          last.data.task?.proposal !== r.data.task?.proposal ||
+          last.data.completion !== r.data.completion ||
           memoryOf(last.data).category !== memoryOf(r.data).category ||
           last.data.topic !== r.data.topic)) ||
       r.active === (r.source === "Undo" && r.rev === 2)
@@ -127,6 +142,16 @@ export function validate(value: unknown) {
     heads.set(r.id, r);
     ops.add(r.op);
   }
+  const active = latest(backup.rows);
+  validateTaskHistory(active);
+  validateHabits(active);
+  const habits = new Set(
+    backup.rows.filter((r) => r.data.habit).map((r) => r.id),
+  );
+  if (
+    backup.rows.some((r) => r.data.completion && !habits.has(r.data.completion))
+  )
+    throw Error("Missing habit.");
   return backup;
 }
 export async function decrypt(file: string, password: string) {
