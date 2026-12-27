@@ -1,0 +1,260 @@
+.planner,
+.planToday,
+.planEditor {
+  overflow-wrap: anywhere;
+}
+.planDump,
+.planWeek,
+.planList {
+  background: var(--paper);
+  border: 1px solid var(--line);
+  border-radius: 20px;
+}
+.planDump {
+  padding: 20px;
+}
+.planDump > label {
+  font-size: 16px;
+}
+.planDump .planBar {
+  margin-top: 14px;
+}
+.planDump .planBar p {
+  flex: 1 1 235px;
+}
+.planBar,
+.planProposal > div,
+.planSlot {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+.planBar {
+  justify-content: space-between;
+}
+.planDates {
+  margin: 18px 0;
+  color: var(--forest);
+  flex-wrap: nowrap;
+}
+.planDates .icon {
+  flex: none;
+}
+.planDates button:not(.icon) {
+  font-size: 16px;
+}
+.planner > p {
+  margin-top: 14px;
+}
+.planWeek {
+  margin-top: 16px;
+  padding: 0 22px;
+}
+.planHeading {
+  font-size: 22px;
+  margin: 18px 0;
+}
+.planDay {
+  display: grid;
+  grid-template-columns: 125px 1fr;
+  gap: 10px;
+  border-top: 1px solid var(--line);
+  min-height: 64px;
+  padding: 6px 0;
+}
+.planDay > div {
+  align-self: center;
+  min-width: 0;
+}
+.planDay h3 {
+  align-self: start;
+  margin: 0;
+  font-weight: 600;
+  font-size: 16px;
+  padding: 12px 0;
+}
+.planDay h3[aria-current] {
+  color: var(--forest);
+  text-decoration: underline;
+  text-underline-offset: 5px;
+}
+.planDay time {
+  font-weight: 400;
+}
+.planDay > div > p {
+  margin-left: 14px;
+}
+.planSlot {
+  width: 100%;
+  justify-content: space-between;
+  text-align: left;
+  flex-wrap: nowrap;
+  padding: 12px 15px;
+  border-radius: 12px;
+}
+.planSlot > span {
+  min-width: 0;
+}
+.planSlot + .planSlot {
+  border-top: 1px solid var(--line);
+}
+.planList {
+  padding: 5px;
+}
+.planSlot strong,
+.planProposal strong {
+  font-weight: 600;
+}
+.planWhen,
+.planNext {
+  display: block;
+  font-size: 14px;
+  font-weight: 400;
+  margin-top: 4px;
+  color: #4b5f54;
+}
+.planWhen svg {
+  vertical-align: -2px;
+}
+.planNext {
+  margin: 0 0 6px;
+  color: var(--forest);
+  font-weight: 650;
+}
+.planProtected,
+.planSlot:hover {
+  background: var(--soft);
+}
+.planFixed {
+  background: #f6f2e9;
+}
+.planPending {
+  margin: 25px 0;
+}
+.planPending > p {
+  margin: 7px 0 14px;
+}
+.planProposal {
+  border-top: 1px solid var(--line);
+  padding: 16px 0;
+}
+.planProposal > p {
+  margin: 5px 0 10px;
+}
+.planProposal button {
+  color: var(--forest);
+  font-size: 14px;
+}
+.planEditor fieldset {
+  border: none;
+  padding: 0;
+  margin: 0;
+  min-width: 0;
+}
+.planEditor .pair {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: end;
+}
+.planEditor .planPick {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 16px;
+}
+.planPick legend {
+  font-size: 14px;
+  font-weight: 600;
+  padding: 0 0 8px;
+}
+.planPick label {
+  position: relative;
+  margin: 0;
+}
+.planPick span {
+  display: flex;
+  min-width: 46px;
+  min-height: 46px;
+  border: 1px solid var(--line);
+  align-items: center;
+  justify-content: center;
+  border-radius: 12px;
+}
+.planPick input {
+  position: absolute;
+  inset: 0;
+  height: 100%;
+  opacity: 0;
+  cursor: pointer;
+  margin: 0;
+}
+.planPick input:checked + span {
+  background: var(--forest);
+  color: white;
+}
+.planPick input:focus-visible + span {
+  outline: 3px solid #568965;
+  outline-offset: 2px;
+}
+.planConflict {
+  border-left: 3px solid #a56327;
+  margin: 16px 0;
+  padding: 10px 16px;
+  background: #faf0df;
+}
+.planConflict p {
+  color: #5c4733;
+  margin: 6px 0;
+}
+.planConflict button {
+  padding-block: 9px;
+}
+.planCheck {
+  display: flex;
+  align-items: center;
+  min-height: 44px;
+  gap: 12px;
+}
+.planCheck input {
+  width: 21px;
+  min-height: 21px;
+  margin: 0;
+  flex: none;
+  accent-color: var(--forest);
+}
+@media (max-width: 480px) {
+  .planWeek,
+  .planDump {
+    padding-inline: 14px;
+  }
+  .planDay {
+    grid-template-columns: 52px 1fr;
+    gap: 4px;
+  }
+  .planDay time {
+    display: block;
+    font-size: 13px;
+  }
+  .planDay .planSlot {
+    padding-inline: 10px;
+  }
+  .planEditor .pair {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0;
+  }
+  .planProposal > div {
+    gap: 2px;
+  }
+  .planBar .sub,
+  .planBar .primary,
+  .planProposal .sub {
+    padding-inline: 12px;
+  }
+  .planDates {
+    gap: 2px;
+  }
+  .planDates button:not(.icon) {
+    font-size: 14px;
+    padding-inline: 2px;
+  }
+}

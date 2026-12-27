@@ -1,0 +1,82 @@
+.nutrition,
+.nutritionFacts,
+.nutritionForm {
+  overflow-wrap: anywhere;
+}
+.nutrition :is(.sectionHead, .nutritionActions, .nutritionRow) {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+.nutrition .sectionHead button.sub {
+  padding-inline: 14px;
+}
+.nutrition > .nutritionActions {
+  justify-content: space-between;
+  align-items: end;
+  margin-bottom: 18px;
+}
+.nutrition .empty {
+  padding: 22px;
+}
+.nutritionJournal {
+  padding: 20px;
+  border-radius: 20px;
+  background: var(--paper);
+  border: 1px solid var(--line);
+}
+.nutritionRow {
+  justify-content: space-between;
+  padding: 15px 0;
+  border-top: 1px solid var(--line);
+  margin-top: 10px;
+}
+.nutritionRow > div:first-child {
+  min-width: 0;
+}
+.nutritionRow > details {
+  flex-basis: 100%;
+  margin-top: 0;
+}
+.nutritionRow summary {
+  font-size: 14px;
+}
+.nutritionFacts {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(108px, 100%), 1fr));
+  gap: 12px;
+  margin: 12px 0;
+}
+.nutritionFacts dt {
+  font-size: 14px;
+  color: var(--muted);
+}
+.nutritionFacts dd {
+  color: var(--forest);
+  margin: 2px 0 0;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+.nutritionForm {
+  border: 0;
+  padding: 0;
+  margin: 0;
+  min-width: 0;
+}
+.nutritionInputs {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(115px, 1fr));
+  gap: 0 12px;
+}
+.ingredientLine {
+  margin-top: 18px;
+  border-top: 1px solid var(--line);
+  padding-top: 16px;
+}
+.ingredientLine :is(p, details) {
+  margin-top: 4px;
+}
+.nutrition .sub {
+  margin-block: 4px;
+}

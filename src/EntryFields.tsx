@@ -1,3 +1,5 @@
+import { isJournal } from "./daily";
+import { JournalFields } from "./Journal";
 import { useEffect, useRef } from "react";
 import {
   formatDate,
@@ -37,7 +39,7 @@ function EvidencePicker({
   values: string[];
   set: (values: string[]) => void;
 }) {
-  const options = entries.filter((r) => !isMemory(r.data));
+  const options = entries.filter((r) => isJournal(r.data));
   return (
     <div className="evidencePicker">
       <p className="fine">
@@ -225,6 +227,9 @@ export default function EntryFields({
           />
         </label>
       </div>
+      {isJournal(data) && mode !== "review" && (
+        <JournalFields data={data} change={change} />
+      )}
       {memory?.category === "Observation" && (
         <EvidencePicker
           entries={entries}

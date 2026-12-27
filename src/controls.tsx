@@ -22,11 +22,20 @@ import {
   type Kind,
   type Row,
 } from "./records";
+import { details } from "./daily";
+import { NutritionDetails } from "./nutrition/details";
+import { Calendar, Utensils, CheckCircle } from "lucide-react";
 import EntryFields, { Evidence, GoalConsent } from "./EntryFields";
 import { uuid, type Write } from "./store";
 export function Icon({ kind }: { kind: Kind }) {
   const Symbol = {
     Context: Brain,
+    Task: Calendar,
+    Food: Utensils,
+    Recipe: Utensils,
+    Meal: Utensils,
+    Habit: CheckCircle,
+    Completion: CheckCircle,
     Note: NotebookPen,
     Workout: Dumbbell,
     Reflection: BookOpen,
@@ -75,7 +84,7 @@ export function Modal({
   );
 }
 export function describe(d: Draft) {
-  return d.topic ? d.topic + " · " + d.text : d.text;
+  return [d.topic, d.text, details(d)].filter(Boolean).join(" · ");
 }
 export function when(d: Draft, today: string) {
   return d.day === today && d.time ? shortTime(d.time) : formatDate(d.day);
@@ -141,6 +150,7 @@ export function Details({
         {formatDate(d.day)} {d.time && " · " + shortTime(d.time) + " IST"}
       </p>
       <p className="content">{describe(d)}</p>
+      <NutritionDetails data={d} />
       {memory && (
         <>
           <p className="fine">
@@ -195,6 +205,7 @@ export function Details({
                   {memoryOf(r.data).category} · {memoryOf(r.data).verification}
                 </p>
               )}
+              {r.op !== row.op && <NutritionDetails data={r.data} />}
               {r.op !== row.op && <Evidence data={r.data} rows={rows} />}
             </section>
           ))}
@@ -206,9 +217,11 @@ export function Details({
             " If the situation changed, add a new report to keep both."}
         </p>
       )}
-      <button className="primary wide" onClick={edit}>
-        Edit entry
-      </button>
+      {!d.habit && !d.completion && (
+        <button className="primary wide" onClick={edit}>
+          {d.task ? "Open planner" : "Edit entry"}
+        </button>
+      )}
       {topicKey(d) && (
         <button className="sub wide" onClick={report}>
           Add a new report

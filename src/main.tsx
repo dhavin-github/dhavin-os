@@ -46,15 +46,22 @@ import { undoStarting } from "./starting";
 import Memory from "./Memory";
 import Recovery from "./Recovery";
 import "./styles.css";
+import "./daily.css";
+import { CalendarDays, Inbox, Ellipsis } from "lucide-react";
+import { Planner, TodayPlan } from "./planner";
+import { Nutrition } from "./nutrition";
+import { DayReview, Habits } from "./Journal";
+import { RepeatReview } from "./store";
 
 const store =
   new URLSearchParams(window.location.search).get("demo") === "1"
     ? demoStore
     : profile;
 const demo = store.demo;
-type Page = "Today" | "History" | "Memory";
+type Page =
+  "Today" | "History" | "Memory" | "Inbox" | "Week" | "Nutrition" | "Habits";
 type View =
-  | { type: "help" | "settings" | "setup" }
+  | { type: "help" | "settings" | "setup" | "more" }
   | { type: "entry"; row: Row }
   | { type: "edit"; data: Draft; previous?: Row; fromComposer?: boolean };
 const nav = [
@@ -62,6 +69,9 @@ const nav = [
   ["History", History],
   ["Memory", Layers],
 ] as const;
+const tabs = demo
+  ? nav
+  : [...nav, ["Inbox", Inbox] as const, ["Week", CalendarDays] as const];
 const commands = [
   "Did push yesterday",
   "Finished a run for 20 minutes",
@@ -73,6 +83,8 @@ function App() {
   const loaded = useLiveQuery(() => store.revisions.toArray());
   const rows = loaded ?? [];
   const entries = useMemo(() => latest(rows), [rows]);
+  const [nutritionEdit, setNutritionEdit] = useState<Row>();
+  const [repeat, reprompt] = useState<{ current: Row; cmd: Write }>();
   const [page, go] = useState<Page>("Today");
   const [text, setText] = useState("");
   const [resume, pause] = useState<Resume>();
@@ -97,7 +109,9 @@ function App() {
   const hour = Number(clock.slice(0, 2));
   const greeting = hour < 12 ? "morning" : hour < 17 ? "afternoon" : "evening";
   const todayRows = entries.filter(
-    (r) => r.data.day === today && r.data.kind !== "Context",
+    (r) =>
+      r.data.day === today &&
+      !["Context", "Task", "Recipe", "Food", "Habit"].includes(r.data.kind),
   );
   const context = entries.filter((r) => r.data.kind === "Context");
   const name = context.find(
@@ -138,8 +152,10 @@ function App() {
     setView(undefined);
     warn("");
     check(undefined);
+    reprompt(undefined);
   }
   function change(p: Page) {
+    setNutritionEdit(undefined);
     go(p);
     select("All");
     pick("");
@@ -191,6 +207,37 @@ function App() {
     setView({ type: "entry", row });
     warn("");
   }
+  async function save(data: Draft, previous?: Row) {
+    if (writing.current) throw Error("A save is in progress.");
+    writing.current = true;
+    notify(undefined);
+    try {
+      const row = await write(
+        {
+          data,
+          previous,
+          op: uuid(),
+          source: previous ? "Correction" : "Manual",
+          original: data.text,
+          taskApproved: !!data.task,
+          recipeApproved: !!data.recipe,
+        },
+        store,
+      );
+      notify({
+        message: (previous ? "Updated" : "Saved") + " · " + data.kind,
+        row,
+      });
+    } finally {
+      writing.current = false;
+    }
+  }
+  const moduleProps = {
+    entries,
+    today,
+    save,
+    openPlanner: () => change("Week"),
+  };
   async function submit(cmd: Write) {
     if (writing.current) return;
     writing.current = true;
@@ -224,6 +271,11 @@ function App() {
       refresh(new Date());
       close();
     } catch (e) {
+      if (e instanceof RepeatReview) {
+        reprompt({ current: e.current, cmd });
+        return;
+      }
+      reprompt(undefined);
       if (e instanceof ReportReview) {
         check({ current: e.current, cmd });
         return;
@@ -292,20 +344,22 @@ function App() {
       </main>
     );
   const title =
-    view?.type === "setup"
-      ? "Getting to know me"
-      : view?.type === "entry"
-        ? view.row.data.kind === "Context"
-          ? "Memory"
-          : view.row.data.kind
-        : view?.type === "edit"
-          ? (view.previous ? "Edit " : "New ") +
-            (view.data.kind === "Context"
-              ? "memory"
-              : view.data.kind.toLowerCase())
-          : view?.type === "help"
-            ? "Capture guide"
-            : "Data & privacy";
+    view?.type === "more"
+      ? "More"
+      : view?.type === "setup"
+        ? "Getting to know me"
+        : view?.type === "entry"
+          ? view.row.data.kind === "Context"
+            ? "Memory"
+            : view.row.data.kind
+          : view?.type === "edit"
+            ? (view.previous ? "Edit " : "New ") +
+              (view.data.kind === "Context"
+                ? "memory"
+                : view.data.kind.toLowerCase())
+            : view?.type === "help"
+              ? "Capture guide"
+              : "Data & privacy";
   return (
     <>
       <header>
@@ -314,8 +368,8 @@ function App() {
             <img alt="" src="/mark.svg" />
             Dhavin OS
           </button>
-          <nav aria-label="Main">
-            {nav.map(([name, Symbol]) => (
+          <nav aria-label="Main" className={demo ? "" : "extraNav"}>
+            {tabs.map(([name, Symbol]) => (
               <button
                 key={name}
                 aria-current={page === name ? "page" : undefined}
@@ -325,6 +379,12 @@ function App() {
                 {name}
               </button>
             ))}
+            {!demo && (
+              <button onClick={() => setView({ type: "more" })}>
+                <Ellipsis size={18} />
+                More
+              </button>
+            )}
           </nav>
           <div className="tools">
             <button
@@ -429,6 +489,12 @@ function App() {
                 </div>
               )}
             </section>
+            {!demo && (
+              <>
+                <TodayPlan {...moduleProps} />
+                <Habits {...moduleProps} compact />
+              </>
+            )}
             {!demo && !context.length && (
               <section className="startCard">
                 <div>
@@ -466,7 +532,17 @@ function App() {
                 Capture
               </button>
             </div>
-            {page === "History" ? (
+            {page === "Week" || page === "Inbox" ? (
+              <Planner {...moduleProps} section={page} key={page} />
+            ) : page === "Nutrition" ? (
+              <Nutrition
+                {...moduleProps}
+                edit={nutritionEdit}
+                onEdited={() => setNutritionEdit(undefined)}
+              />
+            ) : page === "Habits" ? (
+              <Habits {...moduleProps} />
+            ) : page === "History" ? (
               <>
                 <div className="filters">
                   <label className="search">
@@ -497,6 +573,7 @@ function App() {
                     onChange={(e) => pick(e.target.value)}
                   />
                 </div>
+                {!demo && <DayReview entries={entries} day={day || today} />}
                 <EntryList
                   entries={matching}
                   open={open}
@@ -582,6 +659,31 @@ function App() {
       )}
       {view && (
         <Modal title={title} close={close}>
+          {view.type === "more" && (
+            <div className="moreActions">
+              {(["Nutrition", "Habits"] as const).map((p) => (
+                <button
+                  className="sub"
+                  key={p}
+                  onClick={() => {
+                    close();
+                    change(p);
+                  }}
+                >
+                  {p}
+                </button>
+              ))}
+              <button
+                className="sub"
+                onClick={() => {
+                  close();
+                  focus();
+                }}
+              >
+                Capture
+              </button>
+            </div>
+          )}
           {view.type === "help" && (
             <>
               <p>
@@ -651,13 +753,25 @@ function App() {
                   view.row.data,
                 )
               }
-              edit={() =>
+              edit={() => {
+                const d = view.row.data;
+                if (d.task) {
+                  close();
+                  change(d.time ? "Week" : "Inbox");
+                  return;
+                }
+                if (d.food || d.recipe || d.meal) {
+                  close();
+                  change("Nutrition");
+                  setNutritionEdit(view.row);
+                  return;
+                }
                 setView({
                   type: "edit",
                   data: view.row.data,
                   previous: view.row,
-                })
-              }
+                });
+              }}
             />
           )}
           {view.type === "edit" && (
@@ -670,6 +784,31 @@ function App() {
             />
           )}
           {error && <p role="alert">{error}</p>}
+        </Modal>
+      )}
+      {repeat && (
+        <Modal title="Similar record" close={() => reprompt(undefined)}>
+          <p>
+            {formatDate(repeat.current.data.day)} ·{" "}
+            {describe(repeat.current.data)}
+          </p>
+          <p>
+            {repeat.cmd.data.kind === "Reflection"
+              ? "A reflection won’t add a workout. Keep it as a separate journal entry?"
+              : "Is this a separate workout?"}
+          </p>
+          <button className="sub wide" onClick={() => reprompt(undefined)}>
+            Return without saving
+          </button>
+          <button
+            className="primary wide"
+            disabled={busy}
+            onClick={() =>
+              submit({ ...repeat.cmd, confirmed: repeat.current.op })
+            }
+          >
+            Save separately
+          </button>
         </Modal>
       )}
       {review && (

@@ -1,0 +1,90 @@
+.habits,
+.dayReview {
+  margin-top: 18px;
+}
+.habits form,
+.habits > div {
+  display: flex;
+  align-items: end;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin: 10px 0;
+}
+.habits label {
+  flex: 1;
+  max-width: 390px;
+}
+.habits button {
+  overflow-wrap: anywhere;
+  max-width: 100%;
+}
+.dayReview p {
+  margin: 8px 0;
+}
+.dailyNav {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.dailyNav button {
+  color: var(--forest);
+}
+.moreActions {
+  display: grid;
+  gap: 8px;
+  margin-top: 1rem;
+}
+.moreActions button {
+  justify-content: start;
+}
+.extraNav {
+  gap: 2px;
+}
+.extraNav button {
+  padding-inline: 10px;
+}
+header:has(.extraNav) {
+  z-index: 3;
+}
+@media (min-width: 761px) and (max-width: 1110px) {
+  .extraNav button {
+    font-size: 13px;
+    padding-inline: 6px;
+  }
+  .extraNav svg,
+  .bar:has(.extraNav) .tools span {
+    display: none;
+  }
+}
+@media (max-width: 760px) {
+  .extraNav {
+    padding-inline: 4px;
+  }
+  .extraNav button {
+    font-size: 11px;
+    flex: 1;
+    padding: 0;
+    width: auto;
+    min-width: 44px;
+  }
+  .bar:has(.extraNav) .brand {
+    font-size: 21px;
+  }
+  .toast {
+    max-height: 25dvh;
+    overflow: auto;
+  }
+  .bar {
+    padding-top: env(safe-area-inset-top);
+  }
+}
+@media (display-mode: standalone) {
+  header {
+    padding-top: env(safe-area-inset-top);
+  }
+}
+.entry .symbol:not(.Note, .Preference, .Reflection, .Workout, .Context) {
+  background: var(--soft);
+  color: var(--forest);
+}
