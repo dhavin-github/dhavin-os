@@ -1,0 +1,111 @@
+.composer .dailyNav {
+  margin: 8px 0 -5px;
+  border-top: 1px solid var(--line);
+  font-size: 14px;
+}
+.assistant .dailyNav .primary {
+  color: white;
+}
+@media (max-width: 580px) {
+  .bar:has(.extraNav) .tools {
+    gap: 0;
+  }
+  .bar:has(.extraNav) .tools span {
+    display: none;
+  }
+}
+@media (max-height: 500px) {
+  header:has(.extraNav) {
+    position: static;
+  }
+}
+html {
+  scroll-padding-top: calc(var(--header) + env(safe-area-inset-top));
+  scroll-padding-bottom: calc(80px + env(safe-area-inset-bottom));
+}
+.assistant textarea {
+  resize: vertical;
+}
+.assistant.reviewing textarea {
+  min-height: 46px;
+}
+.assistant.reviewing form label,
+.exchange details {
+  margin-top: 4px;
+}
+.assistant.reviewing .exchange {
+  margin-top: 10px;
+}
+.intent details {
+  white-space: normal;
+}
+.assistant .intent p {
+  margin-top: 5px;
+}
+dialog:has(.assistant) {
+  scroll-padding-top: 72px;
+}
+dialog:has(.assistant) .modalTop {
+  position: sticky;
+  top: -24px;
+  padding-block: 4px;
+  background: var(--paper);
+  z-index: 1;
+}
+@media (max-width: 760px) {
+  dialog:has(.assistant) .modalTop {
+    top: -16px;
+  }
+}
+.exchange {
+  margin-top: 18px;
+  border-top: 1px solid var(--line);
+}
+.exchange .content {
+  font-size: 16px;
+}
+.intent,
+.savedChat {
+  margin: 12px 0;
+  padding: 14px;
+  background: var(--soft);
+  border-radius: 14px;
+  white-space: pre-wrap;
+}
+.intent p,
+.assistant p.fine {
+  margin-top: 5px;
+  line-height: 1.5;
+}
+.intent p {
+  color: var(--forest);
+}
+.intent button.sub {
+  background: var(--paper);
+}
+.chatLink {
+  color: var(--forest);
+  text-decoration: underline;
+}
+.assistant button {
+  font-size: 14px;
+}
+.assistant .dailyNav {
+  margin-top: 8px;
+}
+@media (max-width: 480px) {
+  .composer .dailyNav {
+    justify-content: space-between;
+    gap: 0;
+  }
+  .composer .dailyNav button {
+    padding: 0 2px;
+    gap: 4px;
+    font-size: 13px;
+  }
+}
+@media (max-width: 358px) {
+  .composer .dailyNav svg {
+    display: none;
+  }
+}
