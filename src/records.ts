@@ -15,6 +15,7 @@ export const recordKinds = [
   "Meal",
   "Habit",
   "Completion",
+  "Conversation",
 ] as const;
 export type Kind = (typeof recordKinds)[number];
 export const memoryCategories = [

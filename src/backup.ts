@@ -4,7 +4,13 @@ import { validateHabits, isJournal } from "./daily";
 import { latest, memoryOf, rowSchema, type Row } from "./records";
 import { profile, snapshotKey, type Journal } from "./store";
 
-const format = z.enum(["dhavin/1", "dhavin/2", "dhavin/3", "dhavin/4"]);
+const format = z.enum([
+  "dhavin/1",
+  "dhavin/2",
+  "dhavin/3",
+  "dhavin/4",
+  "dhavin/5",
+]);
 const plain = z.strictObject({
   format,
   exported: z.iso.datetime(),
@@ -22,13 +28,15 @@ const extended = (r: Row) =>
     r.data.kind,
   ) || !!r.data.journal;
 const snapshot = (rows: Row[]) => ({
-  format: rows.some(extended)
-    ? "dhavin/4"
-    : rows.some((r) => r.data.document)
-      ? "dhavin/3"
-      : rows.some((r) => r.data.memory)
-        ? "dhavin/2"
-        : "dhavin/1",
+  format: rows.some((r) => r.data.kind === "Conversation")
+    ? "dhavin/5"
+    : rows.some(extended)
+      ? "dhavin/4"
+      : rows.some((r) => r.data.document)
+        ? "dhavin/3"
+        : rows.some((r) => r.data.memory)
+          ? "dhavin/2"
+          : "dhavin/1",
   exported: new Date().toISOString(),
   rows,
 });
@@ -100,10 +108,18 @@ export function validate(value: unknown) {
   const backup = plain.parse(value);
   if (backup.format === "dhavin/1" && backup.rows.some((r) => r.data.memory))
     throw Error("Memory metadata requires a version 2 backup.");
-  if (backup.format !== "dhavin/4" && backup.rows.some(extended))
+  if (
+    backup.format !== "dhavin/5" &&
+    backup.rows.some((r) => r.data.kind === "Conversation")
+  )
+    throw Error("Saved exchanges require version 5.");
+  if (
+    !["dhavin/4", "dhavin/5"].includes(backup.format) &&
+    backup.rows.some(extended)
+  )
     throw Error("Daily records require version 4.");
   if (
-    !["dhavin/3", "dhavin/4"].includes(backup.format) &&
+    !["dhavin/3", "dhavin/4", "dhavin/5"].includes(backup.format) &&
     backup.rows.some((r) => r.data.document)
   )
     throw Error("Document references require version 3.");
