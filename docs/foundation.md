@@ -4,7 +4,12 @@ Only synthetic data belongs in this build. One browser profile and origin own on
 local database. The default day boundary is Asia/Kolkata. A day has a civil
 date and optional time, independent of the UTC creation instant.
 
-## Boundaries
+The foundation and Gate 3A/3B sections below describe the original contracts.
+See the [cycle checklist](cycle.md) and [current verification](review.md)
+for later additions. Approved planner writes, opt-in kept exchanges and
+explicit local preview requests now exist. No deployment or sync is included.
+
+## Original boundaries
 
 - Capture accepts a single supported statement or a manual entry. Parsing is
   pure. Unsupported commands have no side effects. No AI, scheduling, payment,
@@ -107,5 +112,5 @@ implied by passing parser tests.
   without it. Verify the envelope and payload versions agree and reject broken
   references, invalid category changes and version 1 files with typed metadata.
   Recovery checks historical links against retained revisions, not just heads.
-- There is no conversation store or model. Future private conversations must
+- At Gate 3B there was no conversation store or model. Private conversations must
   bypass persistent memory, including proposals, history and exports.
