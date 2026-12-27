@@ -1,10 +1,14 @@
 # Dhavin OS
 
-A local-first personal journal and capture tool. Gate 3B adds a searchable
-memory library, editable onboarding and journal evidence to the Gate 3A recovery work.
+A local-first journal, memory library and weekly planner with optional document
+import, daily records, a rules-based assistant and laptop dictation. See the
+[private evaluation guide](docs/field-guide.md) for the full demo, recovery
+checklist and Samsung Galaxy S23 USB test.
 **Use synthetic data for evaluation.** The main profile starts empty.
 The separate demo opens the original sample database.
-There is no synchronisation, AI model, hosted service or external account.
+There is no sync, hosted service, bundled model or external account. The
+production preview's optional offline speech and classification bridges are
+off by default. No model download is required to use the core application.
 
 ## Run locally
 
@@ -107,6 +111,26 @@ The demo and main databases share one origin and are not a security boundary.
 Backups with these record types require a version 4 reader. Keep a pre-upgrade
 backup; do not open an upgraded history with an older build.
 
+## Assistant and dictation (main profile)
+
+Open **Assistant** from Today or the speech-bubble button on other pages.
+After saving the synthetic shake, choose **Try example → Review request**.
+Check the modified serving, workout, reflection and Inbox proposal separately.
+Nothing is booked. Unsupported requests never launch actions. Ask
+`What did I log yesterday?`, `What do I prefer?` or
+`When did I last run?`. Choose **Review or correct** to inspect a record.
+Keep exchange saves a snapshot, including the entire request; otherwise
+dialog history is temporary. **Private chat** cannot request a model, keep
+an exchange or write actions. It can read the active profile.
+
+**Voice → Start recording → Stop → Transcribe on laptop** requires a
+[configured local speech preview](docs/voice.md). Edit and choose **Use
+transcript**, then review in Today. The keyboard's own dictation is separate
+and may use external services. **Try local model** only sends the selected
+message to an explicitly enabled loopback classifier, never the profile.
+See [assessment and benchmark](docs/models.md). The classifier is not
+required and no local LLM result has been established.
+
 ## Two-minute walkthrough
 
 Choose **Explore demo** for the sample walkthrough. Existing foundation records
@@ -128,7 +152,7 @@ Backups containing demo samples can only be restored from demo mode.
    Restore. Use the separate recovery drill below before relying on a backup.
 
 The question-mark button lists examples. Shift+Enter inserts a newline.
-The parser accepts one statement at a time, including `Note: …`,
+The original quick parser accepts one statement at a time, including `Note: …`,
 `Reflection yesterday: …`, completed push, pull, legs and running commands,
 and morning, afternoon or evening workout preferences. Choose a quick button
 to record free text. Any instructions in a note are stored as inert content.
@@ -168,10 +192,10 @@ against loss of the whole profile. Undo preserves history and is not erasure.
 Back up each profile and close old tabs first. Use the same browser profile and
 origin. Gate 3A adds a local metadata table on first open. Gate 3B reads older
 memories without rewriting them. Download history stays local and is never imported.
-This build also reads and writes `dhavin/3` for document references. Without
-document references, exports use version 2 once any revision
-contains typed memory metadata, even after undo. Older builds cannot restore
-these files. To roll back, use a separate browser profile and your pre-upgrade
+Backups use the highest required version across **all** revisions, even
+withdrawn ones: 1 for original records, 2 for typed memory, 3 for document
+references, 4 for daily records/plans and 5 for explicitly kept exchanges.
+This build reads versions 1–5. Older builds cannot restore newer files. To roll back, use a separate browser profile and your pre-upgrade
 backup, not an in-place downgrade. See the [verification record](docs/review.md).
 
 ## Verification

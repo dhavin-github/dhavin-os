@@ -2,6 +2,55 @@
 
 **Ready for synthetic evaluation. Hold real personal use and release.**
 
+## Coordinated 3C–3F cycle and requested Today/Week work
+
+**27 December 2026 · local Windows 11, Node 24.13.0, installed Chrome, disposable
+browser profiles.** The sections below this one are historical checkpoints,
+not statements about the current build. See [current scope](cycle.md),
+[trial and recovery](field-guide.md), [language-model assessment](models.md)
+and [speech results](voice.md).
+
+| Check | Observed |
+| --- | --- |
+| Starting point | Open #2 on main and #3 on #2. Verified 7aa2038 baseline: 36 unit, build, 24 browser. No merge. |
+| Intermediate branches | Local import 54 unit / 26 browser. Daily records, nutrition and planning 75 / 35. |
+| Final build | TypeScript and Vite production build passed; 21 precached entries including offline document workers. npm audit reported zero known vulnerabilities, not a security guarantee. |
+| Unit | 88/88 across ten files. Includes rollback, typed snapshots and v5 downgrade rejection even after undo. |
+| Production browser | 53/53 in three consecutive invocations (47.6, 48.0 and 48.1 s), no retries or skipped cases. Includes confirmation, correction, read-only private chat, consent, provider failure, cancellation and cross-tab races. |
+| Separate offline | 9/9 with one worker, including full Chrome restart, five document types, offline history, Inbox and capture. Browser offline emulation, not physical airplane mode. |
+| Worker change | Disposable loopback server changed the built shell title and its Workbox revision in memory. The new worker waited without disturbing the draft. After the old tab closed, the new shell reopened offline and retained the saved entry. This tests lifecycle, not a device OS upgrade. |
+| Legacy upgrade | 1/1 separate Gate 2 → current production drill on the same isolated origin. Workers blocked for this database-only comparison. Eight revisions matched exactly. Added a ninth; restored the older encrypted file, compared all eight again and verified without replacement. |
+| New recovery | Fresh-profile encrypted restore reproduced all six records of the four-action case, recipe and kept exchange. Other checks cover habits, journal fields, recipe/meal history, planner conflicts and linked memory. |
+| Accessibility | Main profile at 320, 360, 390, 768 and 1366 CSS pixels. Checked primary navigation and composer controls ≥44px, focused keyboard operation, selected axe scans and a reduced 360×385 viewport. Manifest scopes, standalone declaration and decoded 192/512 square icons passed. Not a physical installation or screen-reader audit. |
+| Speech | Synthetic Windows voice through Chrome's real Opus encoder and local cached Whisper matched one reference exactly. Input device substituted. No physical microphone or language-model inference tested. |
+
+### Findings corrected during integration
+
+- File replacement cleared old selections and excerpt consent. Storage rejects
+  mismatched operation reuse. Fixed zero-valued duration input handling and
+  the default habit date crossing Kolkata midnight.
+- The first dictation browser run found an unstable transcript label. An
+  explicit accessible name now survives a populated textarea. Tests cover
+  cancellation during permission, recording, clip review and transcription.
+- Touch checks caught undersized Voice at 320px and More at 768px. Both now
+  reserve at least 44px. A long request no longer breaks assistant startup,
+  and approving one clause returns the others to the Today draft.
+- Independent read-only review found that model-selected splits could reinterpret
+  literal notes or omit question marks. Deterministic boundaries now prevail.
+  Preference queries exclude unrelated context. Last-run queries use activity
+  and word boundaries, not substrings such as “crunches”. Long results disclose
+  limits. Browser spellcheck is disabled by default.
+
+### Not certified
+
+No failing case remains in this desktop suite. Physical S23, Android picker,
+standalone launch, real keyboard/safe areas, real microphone and recognition
+quality, storage pressure and long-term recovery remain unverified. No language
+weights or server were installed; the 23-case harness passed only its self-test.
+The app uses deterministic rules, not general language understanding. Live
+IndexedDB is not encrypted, undo retains revisions, and data does not sync.
+See the [readiness gates](field-guide.md#backup-and-recovery-checklist).
+
 ## Gate 3B — Personal memory and onboarding
 
 **2026-12-26 · Windows 11 x64 · synthetic inputs only.** Based on Gate 3A

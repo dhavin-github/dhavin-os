@@ -28,6 +28,7 @@
   flex-wrap: wrap;
 }
 .dailyNav button {
+  min-width: 44px;
   color: var(--forest);
 }
 .moreActions {
@@ -42,9 +43,12 @@
   gap: 2px;
 }
 .extraNav button {
+  min-width: 44px;
   padding-inline: 10px;
 }
 header:has(.extraNav) {
+  position: sticky;
+  top: 0;
   z-index: 3;
 }
 @media (min-width: 761px) and (max-width: 1110px) {
@@ -75,11 +79,8 @@ header:has(.extraNav) {
     max-height: 25dvh;
     overflow: auto;
   }
-  .bar {
-    padding-top: env(safe-area-inset-top);
-  }
 }
-@media (display-mode: standalone) {
+@media (max-width: 760px), (display-mode: standalone) {
   header {
     padding-top: env(safe-area-inset-top);
   }

@@ -36,6 +36,7 @@ export function Icon({ kind }: { kind: Kind }) {
     Meal: Utensils,
     Habit: CheckCircle,
     Completion: CheckCircle,
+    Conversation: BookOpen,
     Note: NotebookPen,
     Workout: Dumbbell,
     Reflection: BookOpen,
@@ -217,7 +218,7 @@ export function Details({
             " If the situation changed, add a new report to keep both."}
         </p>
       )}
-      {!d.habit && !d.completion && (
+      {!d.habit && !d.completion && d.kind !== "Conversation" && (
         <button className="primary wide" onClick={edit}>
           {d.task ? "Open planner" : "Edit entry"}
         </button>

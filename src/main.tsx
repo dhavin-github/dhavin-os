@@ -1,7 +1,16 @@
+import Voice from "./Voice";
+import Assistant from "./Assistant";
+import { route } from "./intents";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { useLiveQuery } from "dexie-react-hooks";
 import {
+  Mic,
+  MessageCircle,
+  LockKeyhole,
+  CalendarDays,
+  Inbox,
+  Ellipsis,
   ArrowRight,
   ArrowUp,
   Check,
@@ -37,6 +46,7 @@ import {
   profile,
   uuid,
   write,
+  RepeatReview,
   ReportReview,
   type Write,
 } from "./store";
@@ -47,11 +57,9 @@ import Memory from "./Memory";
 import Recovery from "./Recovery";
 import "./styles.css";
 import "./daily.css";
-import { CalendarDays, Inbox, Ellipsis } from "lucide-react";
 import { Planner, TodayPlan } from "./planner";
 import { Nutrition } from "./nutrition";
 import { DayReview, Habits } from "./Journal";
-import { RepeatReview } from "./store";
 
 const store =
   new URLSearchParams(window.location.search).get("demo") === "1"
@@ -61,7 +69,8 @@ const demo = store.demo;
 type Page =
   "Today" | "History" | "Memory" | "Inbox" | "Week" | "Nutrition" | "Habits";
 type View =
-  | { type: "help" | "settings" | "setup" | "more" }
+  | { type: "chat"; privateMode: boolean; initial: string }
+  | { type: "voice" | "help" | "settings" | "setup" | "more" }
   | { type: "entry"; row: Row }
   | { type: "edit"; data: Draft; previous?: Row; fromComposer?: boolean };
 const nav = [
@@ -111,7 +120,9 @@ function App() {
   const todayRows = entries.filter(
     (r) =>
       r.data.day === today &&
-      !["Context", "Task", "Recipe", "Food", "Habit"].includes(r.data.kind),
+      !["Context", "Task", "Recipe", "Food", "Habit", "Conversation"].includes(
+        r.data.kind,
+      ),
   );
   const context = entries.filter((r) => r.data.kind === "Context");
   const name = context.find(
@@ -309,6 +320,12 @@ function App() {
       lock(false);
     }
   }
+  function chat(privateMode = false, initial = "") {
+    warn("");
+    unknown(false);
+    notify(undefined);
+    setView({ type: "chat", privateMode, initial });
+  }
   function capture() {
     if (!text.trim()) {
       setView({ type: "help" });
@@ -316,6 +333,18 @@ function App() {
     }
     const data = interpret(text);
     if (!data) {
+      if (!demo) {
+        try {
+          const cards = route(text, entries);
+          if (cards.some((c) => c.kind !== "Unsupported")) {
+            chat(false, text);
+            return;
+          }
+        } catch {
+          warn("Split this request into shorter statements.");
+          return;
+        }
+      }
       unknown(true);
       notify(undefined);
       return;
@@ -344,22 +373,28 @@ function App() {
       </main>
     );
   const title =
-    view?.type === "more"
-      ? "More"
-      : view?.type === "setup"
-        ? "Getting to know me"
-        : view?.type === "entry"
-          ? view.row.data.kind === "Context"
-            ? "Memory"
-            : view.row.data.kind
-          : view?.type === "edit"
-            ? (view.previous ? "Edit " : "New ") +
-              (view.data.kind === "Context"
-                ? "memory"
-                : view.data.kind.toLowerCase())
-            : view?.type === "help"
-              ? "Capture guide"
-              : "Data & privacy";
+    view?.type === "voice"
+      ? "Local dictation"
+      : view?.type === "chat"
+        ? view.privateMode
+          ? "Private chat"
+          : "Assistant"
+        : view?.type === "more"
+          ? "More"
+          : view?.type === "setup"
+            ? "Getting to know me"
+            : view?.type === "entry"
+              ? view.row.data.kind === "Context"
+                ? "Memory"
+                : view.row.data.kind
+              : view?.type === "edit"
+                ? (view.previous ? "Edit " : "New ") +
+                  (view.data.kind === "Context"
+                    ? "memory"
+                    : view.data.kind.toLowerCase())
+                : view?.type === "help"
+                  ? "Capture guide"
+                  : "Data & privacy";
   return (
     <>
       <header>
@@ -387,6 +422,16 @@ function App() {
             )}
           </nav>
           <div className="tools">
+            {!demo && page !== "Today" && (
+              <button
+                className="icon"
+                aria-label="Assistant"
+                title="Assistant"
+                onClick={() => chat()}
+              >
+                <MessageCircle size={20} />
+              </button>
+            )}
             <button
               className="mobileHelp icon"
               aria-label="Capture guide"
@@ -434,6 +479,8 @@ function App() {
                   maxLength={8000}
                   rows={2}
                   aria-label="Capture an entry"
+                  autoComplete="off"
+                  spellCheck={false}
                   placeholder="What’s on your mind?"
                   value={text}
                   onChange={(e) => {
@@ -481,6 +528,28 @@ function App() {
                   </button>
                 </div>
               </div>
+              {!demo && (
+                <div className="dailyNav">
+                  <button onClick={() => chat(false, text)}>
+                    <MessageCircle size={17} />
+                    Assistant
+                  </button>
+                  <button
+                    aria-label="Voice input"
+                    onClick={() => {
+                      warn("");
+                      setView({ type: "voice" });
+                    }}
+                  >
+                    <Mic size={17} />
+                    Voice
+                  </button>
+                  <button onClick={() => chat(true)}>
+                    <LockKeyhole size={16} />
+                    Private chat
+                  </button>
+                </div>
+              )}
               {unsupported && (
                 <div className="hint" role="status">
                   That isn’t a supported command. Nothing was saved. Choose a
@@ -659,8 +728,41 @@ function App() {
       )}
       {view && (
         <Modal title={title} close={close}>
+          {view.type === "voice" && (
+            <Voice
+              onTranscript={(t) => {
+                const combined = [text, t].filter(Boolean).join(" ");
+                if (combined.length > 8000) {
+                  warn(
+                    "Shorten the transcript. The combined draft exceeds 8,000 characters.",
+                  );
+                  return;
+                }
+                setText(combined);
+                unknown(false);
+                close();
+                requestAnimationFrame(() => input.current?.focus());
+              }}
+            />
+          )}
+          {view.type === "chat" && (
+            <Assistant
+              store={store}
+              initial={view.initial}
+              privateMode={view.privateMode}
+              entries={entries}
+              onUsed={setText}
+              inspect={open}
+            />
+          )}
           {view.type === "more" && (
             <div className="moreActions">
+              <button className="sub" onClick={() => chat()}>
+                Open assistant
+              </button>
+              <button className="sub" onClick={() => chat(true)}>
+                Private chat
+              </button>
               {(["Nutrition", "Habits"] as const).map((p) => (
                 <button
                   className="sub"
@@ -688,7 +790,9 @@ function App() {
             <>
               <p>
                 Use a quick button for free text, or try a command below. The
-                parser handles one command at a time. AI is off.
+                quick parser handles one command at a time. AI is off by
+                default. Use Assistant for several statements or a journal
+                question.
               </p>
               <div className="examples">
                 {commands.map((item) => (

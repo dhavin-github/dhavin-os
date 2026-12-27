@@ -1,0 +1,22 @@
+.voice .recording {
+  font-weight: 650;
+  color: #902d24;
+}
+.voice .recording::before {
+  content: "";
+  display: inline-block;
+  background: currentColor;
+  border-radius: 50%;
+  margin-right: 8px;
+  width: 10px;
+  height: 10px;
+}
+.voiceActions {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-top: 18px;
+}
+.voiceActions button {
+  flex-grow: 1;
+}

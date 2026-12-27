@@ -64,7 +64,7 @@ export function details(d: Draft) {
     .filter(Boolean)
     .join(" · ");
 }
-function activity(d: Draft) {
+export function activity(d: Draft) {
   return (
     d.journal?.activity && d.journal.activity !== "Custom"
       ? d.journal.activity

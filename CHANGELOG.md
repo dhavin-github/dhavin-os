@@ -1,5 +1,16 @@
 # Changelog
 
+## Unreleased — Local assistant and phone checks
+
+- Review separate actions and ask about local history. Keep exchanges by choice
+  in version 5 backups, or use a read-only private dialog. Preserve unreviewed
+  composer clauses; reject altered action boundaries and stale suggestions.
+- Add explicit microphone controls, editable transcripts and an opt-in offline
+  Whisper bridge. Add a disabled-by-default constrained local label provider and
+  a synthetic benchmark. No language model, audio or weights are included.
+- Refine phone navigation and targets. Test a waiting service-worker upgrade,
+  offline reopening, separate-profile restore, cancellation and model failure.
+
 ## Unreleased — Daily records and planning
 
 - Record reflection context, optional mood, energy, travel, explicit inactivity,
