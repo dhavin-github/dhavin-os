@@ -354,7 +354,12 @@ export default function Setup({
           )}
           <DocumentPicker
             docs={docs}
-            change={setDocs}
+            change={(next) => {
+              setDocs(next);
+              setChoices((old) =>
+                old.filter((item) => !item.command.data.document),
+              );
+            }}
             busy={busy}
             lock={lock}
           />

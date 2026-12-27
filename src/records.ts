@@ -1,36 +1,21 @@
 import { z } from "zod";
 
-export const zone = "Asia/Kolkata";
-const clock = new Intl.DateTimeFormat("sv-SE", {
-  timeZone: zone,
-  year: "numeric",
-  month: "2-digit",
-  day: "2-digit",
-  hour: "2-digit",
-  minute: "2-digit",
-  hourCycle: "h23",
-});
-export const local = (date = new Date()) => clock.format(date).split(" ");
-export const dayOffset = (day: string, amount: number) => {
-  const date = new Date(day + "T12:00Z");
-  date.setUTCDate(date.getUTCDate() + amount);
-  return date.toISOString().slice(0, 10);
-};
-export function formatDate(
-  day: string,
-  opts: Intl.DateTimeFormatOptions = {
-    day: "numeric",
-    month: "short",
-    year: "numeric",
-  },
-) {
-  return new Date(day + "T12:00Z").toLocaleDateString("en-GB", {
-    ...opts,
-    timeZone: "UTC",
-  });
-}
+import { taskSchema, taskShape } from "./planner/domain";
+import { foodSchema, recipeSchema, mealSchema } from "./nutrition/domain";
+import { journalSchema, habitSchema, isJournal } from "./daily";
+import { local, dayOffset } from "./calendar";
+export { zone, local, dayOffset, formatDate } from "./calendar";
 export const kinds = ["Note", "Workout", "Reflection", "Preference"] as const;
-export const recordKinds = [...kinds, "Context"] as const;
+export const recordKinds = [
+  ...kinds,
+  "Context",
+  "Task",
+  "Food",
+  "Recipe",
+  "Meal",
+  "Habit",
+  "Completion",
+] as const;
 export type Kind = (typeof recordKinds)[number];
 export const memoryCategories = [
   "Background",
@@ -72,6 +57,13 @@ export const draftSchema = z
     text: z.string().trim().min(1).max(8000),
     topic: z.string().trim().max(80),
     memory: memorySchema.optional(),
+    task: taskSchema.optional(),
+    food: foodSchema.optional(),
+    recipe: recipeSchema.optional(),
+    meal: mealSchema.optional(),
+    journal: journalSchema.optional(),
+    habit: habitSchema.optional(),
+    completion: z.uuid().optional(),
     document: z
       .strictObject({
         format: z.enum(["TXT", "MD", "JSON", "PDF", "DOCX"]),
@@ -90,6 +82,21 @@ export const draftSchema = z
   .refine(
     (d) =>
       d.day >= "1900-01-01" &&
+      taskShape(d) &&
+      (d.kind === "Food") === !!d.food &&
+      (d.kind === "Meal") === !!d.meal &&
+      (d.kind === "Recipe") === !!d.recipe &&
+      (d.kind === "Habit") === !!d.habit &&
+      (d.kind === "Completion") === !!d.completion &&
+      (!d.journal ||
+        (isJournal(d) &&
+          (d.kind === "Workout" ||
+            (!d.journal.activity && !d.journal.minutes)) &&
+          (d.kind === "Reflection" ||
+            (!d.journal.rest &&
+              !d.journal.travel &&
+              !d.journal.energy &&
+              !d.journal.mood)))) &&
       (!d.document || !!d.memory) &&
       (!d.memory ||
         (d.memory.category === "Preference"

@@ -66,6 +66,30 @@ test("offline local extraction previews five formats, keeps only accepted wordin
   await expect(page.getByRole("status")).toHaveText("Starting entries undone");
   expect(external).toEqual([]);
 });
+test("a replaced file cannot inherit consent from an earlier passage", async ({
+  page,
+}) => {
+  await page.goto("/");
+  await button(page, "Set up memory").click();
+  const choose = async (name: string) => {
+    await page
+      .getByLabel("Choose documents")
+      .setInputFiles(file(name, "Cycling"));
+    await expect(page.locator(".documents .content")).toHaveCount(1);
+    await button(page, "Review entries").click();
+  };
+  await choose("first.txt");
+  await page.getByRole("checkbox", { name: /Background notes/ }).check();
+  await page.getByRole("checkbox", { name: /Also retain/ }).check();
+  await button(page, "Edit").click();
+  await button(page, "Remove file 1").click();
+  await choose("second.txt");
+  await expect(button(page, "Save 0 entries")).toBeDisabled();
+  await page.getByRole("checkbox", { name: /Background notes/ }).check();
+  await expect(
+    page.getByRole("checkbox", { name: /Also retain/ }),
+  ).not.toBeChecked();
+});
 test("a malformed drop cannot save partial content or execute markup", async ({
   page,
 }) => {

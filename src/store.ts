@@ -13,6 +13,8 @@ import {
   type Row,
 } from "./records";
 
+import { validateTask } from "./planner/domain";
+import { validateHabits, repeated, isJournal } from "./daily";
 const demoName = "dhavin-foundation";
 type BackupRequest = {
   key: "lastBackup";
@@ -50,8 +52,15 @@ export type Write = {
   previous?: Row;
   confirmed?: string;
   goalApproved?: boolean;
+  taskApproved?: boolean;
+  recipeApproved?: boolean;
 };
 
+export class RepeatReview extends Error {
+  constructor(public current: Row) {
+    super("A similar entry exists for this day. Review it first.");
+  }
+}
 export class ReportReview extends Error {
   constructor(public current: Row) {
     super("Review the existing report before adding a new one.");
@@ -65,9 +74,27 @@ export function write(command: Write, store = profile) {
       throw Error("Sample entries belong only in the demo.");
     const table = store.revisions;
     const prior = await table.get(op);
-    if (prior) return prior;
-    const stamp = new Date().toISOString();
     let data = draftSchema.parse(command.data);
+    if (prior) {
+      const parent = previous ? await table.get(previous.op) : undefined;
+      const sameParent = previous
+        ? parent?.id === prior.id &&
+          parent.rev + 1 === prior.rev &&
+          previous.rev === parent.rev &&
+          previous.id === parent.id
+        : prior.rev === 1;
+      if (
+        !sameParent ||
+        prior.source !== source ||
+        prior.original !== command.original.trim() ||
+        (source !== "Undo" &&
+          JSON.stringify(draftSchema.parse(prior.data)) !==
+            JSON.stringify(data))
+      )
+        throw Error("This operation ID already belongs to a different change.");
+      return prior;
+    }
+    const stamp = new Date().toISOString();
     if (
       data.memory?.category === "Goal" &&
       source !== "Undo" &&
@@ -75,7 +102,8 @@ export function write(command: Write, store = profile) {
     )
       throw Error("Approve the goal before saving.");
     let active = true;
-    if (data.day > local()[0]) throw Error("Choose today or an earlier date.");
+    if (data.kind !== "Task" && data.day > local()[0])
+      throw Error("Choose today or an earlier date.");
     if (Boolean(previous) !== ["Correction", "Undo"].includes(source))
       throw Error("Invalid change.");
     if (previous) {
@@ -88,6 +116,7 @@ export function write(command: Write, store = profile) {
         last.created !== previous.created ||
         JSON.stringify(last.data.document) !== JSON.stringify(data.document) ||
         last.data.kind !== data.kind ||
+        last.data.completion !== data.completion ||
         memoryOf(last.data).category !== memoryOf(data).category ||
         last.data.topic !== data.topic
       )
@@ -99,6 +128,26 @@ export function write(command: Write, store = profile) {
         data = history.at(-2)?.data ?? last.data;
       }
     }
+    if (data.task && active) {
+      if (
+        source !== "Undo" &&
+        (previous || data.task.state !== "Proposed") &&
+        command.taskApproved !== true
+      )
+        throw Error("Explicit task approval required.");
+      validateTask(data, previous, latest(await table.toArray()));
+    }
+    if (data.recipe && source !== "Undo" && command.recipeApproved !== true)
+      throw Error("Explicit recipe approval required.");
+    if (
+      !previous &&
+      !store.demo &&
+      ["Reflection", "Workout"].includes(data.kind)
+    ) {
+      const match = repeated(data, latest(await table.toArray()));
+      if (match && command.confirmed !== match.op)
+        throw new RepeatReview(match);
+    }
     if (isMemory(data) && source !== "Undo") {
       const evidence = data.memory?.evidence ?? [];
       const review = !previous && topicKey(data);
@@ -106,7 +155,7 @@ export function write(command: Write, store = profile) {
         evidence.length || review ? latest(await table.toArray()) : [];
       if (evidence.length) {
         const available = new Set(
-          activeRows.filter((r) => !isMemory(r.data)).map((r) => r.op),
+          activeRows.filter((r) => isJournal(r.data)).map((r) => r.op),
         );
         if (evidence.some((op) => !available.has(op)))
           throw Error("Evidence changed. Choose a current journal entry.");
@@ -130,6 +179,8 @@ export function write(command: Write, store = profile) {
       data,
       active,
     });
+    if (data.habit || data.completion)
+      validateHabits(latest([...(await table.toArray()), row]));
     await table.add(row);
     return row;
   });
