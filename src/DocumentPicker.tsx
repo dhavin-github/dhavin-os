@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { readFiles, type DocumentPreview } from "./documents";
+import { archiveDetails } from "./archive";
 export function DocumentPicker({
   docs,
   change,
@@ -61,7 +62,22 @@ export function DocumentPicker({
         <section key={i}>
           <details open>
             <summary>{d.name} · preview</summary>
-            <p className="content">{d.text}</p>
+            {d.items ? (
+              <>
+                <p className="fine">
+                  personal-review-draft-1 · {d.items.length} items available for
+                  review
+                </p>
+                {d.items.map((item, index) => (
+                  <details key={index}>
+                    <summary>{archiveDetails(item.reference)}</summary>
+                    <p className="content">{item.text}</p>
+                  </details>
+                ))}
+              </>
+            ) : (
+              <p className="content">{d.text}</p>
+            )}
           </details>
           <button
             type="button"
@@ -75,10 +91,10 @@ export function DocumentPicker({
       ))}
       {!!docs.length && (
         <p className="fine">
-          Blank lines split proposals. File names and files are not saved.
-          Select individual passages to keep their reviewed wording, format,
-          paragraph number and content fingerprint. Keeping a separate original
-          excerpt is optional.
+          Blank lines split ordinary documents. File names and files are not
+          saved. Select individual passages to keep their reviewed wording,
+          format, paragraph number and content fingerprint. Keeping a separate
+          original excerpt is optional.
         </p>
       )}
     </section>
