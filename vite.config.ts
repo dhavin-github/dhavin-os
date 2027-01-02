@@ -67,6 +67,8 @@ export default defineConfig({
     cors: false,
     headers: {
       "Referrer-Policy": "no-referrer",
+      "Cache-Control": "no-store",
+      "X-Frame-Options": "DENY",
       "X-Content-Type-Options": "nosniff",
       "Permissions-Policy": "camera=(), geolocation=(), microphone=(self)",
       "Content-Security-Policy":

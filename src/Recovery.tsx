@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
-import { useLiveQuery } from "dexie-react-hooks";
+import { Protect } from "./VaultGate";
+import type { Contents } from "./vault";
 import { Download, LockKeyhole, Upload } from "lucide-react";
 import {
   checkRestore,
@@ -32,16 +33,18 @@ export default function Recovery({
   rows,
   store,
   done,
+  receipt,
+  lockNow,
 }: {
+  receipt: Contents["receipt"];
+  lockNow: () => void;
   rows: Row[];
   store: Journal;
   done: () => void;
 }) {
   const demo = store.demo;
-  const receipt = useLiveQuery(
-    async () => (await store.recovery.get("lastBackup")) ?? null,
-    [store],
-  );
+  const [protect, setup] = useState(false);
+  const secure = store.unlocked;
   const [pass, password] = useState("");
   const [confirm, repeat] = useState("");
   const [file, select] = useState<File>();
@@ -72,10 +75,25 @@ export default function Recovery({
     say("");
     lock(true);
     try {
-      if (mode === "json") download(readable(rows), ".json", demo);
+      if (mode === "json" && !secure && !store.unlocked)
+        download(readable(rows), ".json", demo);
       if (mode === "save") {
         if (pass !== confirm) throw Error("The passphrases do not match.");
-        download(await encrypt(rows, pass), ".dhavin", demo);
+        if (secure) {
+          // Compare by trying the candidate in memory; never retain a verifier.
+          const reused = await store.verifyPassword(pass).then(
+            () => true,
+            () => false,
+          );
+          if (!store.unlocked) return;
+          if (reused)
+            throw Error(
+              "Choose a backup passphrase different from the vault password.",
+            );
+        }
+        const encrypted = await encrypt(rows, pass, secure);
+        if (secure && !store.unlocked) return;
+        download(encrypted, ".dhavin", demo);
         try {
           await recordBackupRequest(store, rows);
         } catch {
@@ -96,7 +114,13 @@ export default function Recovery({
             throw Error("Select a .dhavin backup up to 32 MiB.");
           const value = await decrypt(await file.text(), pass);
           // A different tab may have committed while the file was opening.
-          const current = await store.revisions.toArray();
+          if (value.format === "dhavin/6" && !store.unlocked)
+            throw Error(
+              "Enable an encrypted vault before restoring this file.",
+            );
+          const live = await store.read();
+          if (!live) throw Error("Unlock first.");
+          const current = live.rows;
           const key = snapshotKey(current);
           if (key !== snapshotKey(rows))
             throw Error(
@@ -122,13 +146,44 @@ export default function Recovery({
       lock(false);
     }
   }
+  if (protect)
+    return <Protect store={store} rows={rows} close={() => setup(false)} />;
   return (
     <>
       <p>
-        {demo ? "Demo with sample entries." : "Local preview profile."} No sync.
-        Clearing site data can erase everything. Backups are encrypted, but the
-        live browser database is not.
+        {demo
+          ? "Demo with sample entries."
+          : secure
+            ? "Encrypted vault · unlocked."
+            : "Local preview profile."}{" "}
+        No sync. Clearing site data can erase everything.{" "}
+        {secure
+          ? "Auto-lock: 5 minutes idle or 30 seconds hidden. Keep an independent backup."
+          : "Backups are encrypted, but the live browser database is not."}
       </p>
+      {!demo && (
+        <div className="vaultBar">
+          <button
+            className="sub"
+            type="button"
+            disabled={busy}
+            onClick={() => {
+              password("");
+              repeat("");
+              stage(undefined);
+              select(undefined);
+              setup(true);
+            }}
+          >
+            {secure ? "Change vault password" : "Enable vault"}
+          </button>
+          {secure && (
+            <button className="sub" type="button" onClick={lockNow}>
+              Lock all tabs
+            </button>
+          )}
+        </div>
+      )}
       <p className="fine">
         Asia/Kolkata · {latest(rows).length} entries · {rows.length} revisions
         <br />
@@ -147,9 +202,7 @@ export default function Recovery({
         )}
       </p>
       <p className="backupStatus">
-        {receipt === undefined ? (
-          "Checking backup history…"
-        ) : receipt === null ? (
+        {!receipt ? (
           "No encrypted backup request recorded for this history."
         ) : (
           <>
@@ -161,26 +214,29 @@ export default function Recovery({
         )}
       </p>
       <div className="tabs">
-        {(["save", "load", "json"] as const).map((item, i) => (
-          <button
-            key={item}
-            disabled={busy}
-            aria-pressed={item === mode}
-            onClick={() => {
-              if (item === mode && !pending) return;
-              setMode(item);
-              say("");
-              password("");
-              repeat("");
-              select(undefined);
-              stage(undefined);
-            }}
-          >
-            {["Back up", "Restore", "Export JSON"][i]}
-          </button>
-        ))}
+        {(["save", "load", "json"] as const)
+          .filter((item) => !secure || item !== "json")
+          .map((item, i) => (
+            <button
+              key={item}
+              disabled={busy}
+              aria-pressed={item === mode}
+              onClick={() => {
+                if (item === mode && !pending) return;
+                setMode(item);
+                say("");
+                password("");
+                repeat("");
+                select(undefined);
+                stage(undefined);
+              }}
+            >
+              {["Back up", "Restore", "Export JSON"][i]}
+            </button>
+          ))}
       </div>
       <form
+        autoComplete="off"
         onSubmit={(e) => {
           e.preventDefault();
           void act();
@@ -303,8 +359,10 @@ export default function Recovery({
         <summary>Storage and privacy</summary>
         <p>
           Storage is shared across this site’s profiles. Persistence can reduce
-          eviction, but cannot prevent manual clearing. Local records have no
-          app-level encryption. Keep sensitive details out of this preview.
+          eviction, but cannot prevent manual clearing.{" "}
+          {secure
+            ? "Only encrypted backups can be exported. Lock before leaving this device."
+            : "Live records are unencrypted. Enable the vault before entering personal details."}
           Keyboard dictation may send audio to your keyboard provider.
         </p>
         {!persistent && typeof navigator.storage?.persist === "function" && (

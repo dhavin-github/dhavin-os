@@ -1,0 +1,50 @@
+.vaultHidden body {
+  visibility: hidden;
+}
+.vaultScreen {
+  max-width: 430px;
+  margin: 10vh auto;
+  padding: 24px;
+  background: var(--paper);
+  border: 1px solid var(--line);
+  border-radius: 24px;
+}
+.vaultScreen h1 {
+  font-size: 34px;
+  margin: 16px 0;
+}
+.vaultScreen p,
+.vaultScreen label {
+  margin-top: 16px;
+}
+.vaultScreen input {
+  display: block;
+  width: 100%;
+  margin-top: 8px;
+}
+.vaultScreen summary {
+  line-height: 1.5;
+  padding-block: 12px;
+}
+.vaultScreen button {
+  width: 100%;
+}
+.vaultBar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin: 8px 0;
+}
+.vaultBar button {
+  font-size: 14px;
+}
+.bar .tools .secureLock {
+  color: var(--forest);
+}
+@media (max-width: 560px) {
+  .bar .tools:has(.secureLock) .mobileHelp {
+    display: none;
+  }
+}
