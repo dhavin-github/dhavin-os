@@ -10,6 +10,7 @@ const format = z.enum([
   "dhavin/3",
   "dhavin/4",
   "dhavin/5",
+  "dhavin/6",
 ]);
 const plain = z.strictObject({
   format,
@@ -28,15 +29,17 @@ const extended = (r: Row) =>
     r.data.kind,
   ) || !!r.data.journal;
 const snapshot = (rows: Row[]) => ({
-  format: rows.some((r) => r.data.kind === "Conversation")
-    ? "dhavin/5"
-    : rows.some(extended)
-      ? "dhavin/4"
-      : rows.some((r) => r.data.document)
-        ? "dhavin/3"
-        : rows.some((r) => r.data.memory)
-          ? "dhavin/2"
-          : "dhavin/1",
+  format: rows.some((r) => r.data.document?.archive)
+    ? "dhavin/6"
+    : rows.some((r) => r.data.kind === "Conversation")
+      ? "dhavin/5"
+      : rows.some(extended)
+        ? "dhavin/4"
+        : rows.some((r) => r.data.document)
+          ? "dhavin/3"
+          : rows.some((r) => r.data.memory)
+            ? "dhavin/2"
+            : "dhavin/1",
   exported: new Date().toISOString(),
   rows,
 });
@@ -67,9 +70,14 @@ async function derive(password: string, salt: Uint8Array<ArrayBuffer>) {
     ["encrypt", "decrypt"],
   );
 }
-export async function encrypt(rows: Row[], password: string) {
+export async function encrypt(
+  rows: Row[],
+  password: string,
+  protectedProfile = false,
+) {
   if (password.length < 12) throw Error("Use at least 12 characters.");
   const value = snapshot(rows);
+  if (protectedProfile) value.format = "dhavin/6";
   let data: Uint8Array<ArrayBuffer>;
   try {
     // Use the reader's contract before offering a recovery file.
@@ -109,17 +117,22 @@ export function validate(value: unknown) {
   if (backup.format === "dhavin/1" && backup.rows.some((r) => r.data.memory))
     throw Error("Memory metadata requires a version 2 backup.");
   if (
-    backup.format !== "dhavin/5" &&
+    backup.format !== "dhavin/6" &&
+    backup.rows.some((r) => r.data.document?.archive)
+  )
+    throw Error("Archive references require version 6.");
+  if (
+    !["dhavin/5", "dhavin/6"].includes(backup.format) &&
     backup.rows.some((r) => r.data.kind === "Conversation")
   )
     throw Error("Saved exchanges require version 5.");
   if (
-    !["dhavin/4", "dhavin/5"].includes(backup.format) &&
+    !["dhavin/4", "dhavin/5", "dhavin/6"].includes(backup.format) &&
     backup.rows.some(extended)
   )
     throw Error("Daily records require version 4.");
   if (
-    !["dhavin/3", "dhavin/4", "dhavin/5"].includes(backup.format) &&
+    !["dhavin/3", "dhavin/4", "dhavin/5", "dhavin/6"].includes(backup.format) &&
     backup.rows.some((r) => r.data.document)
   )
     throw Error("Document references require version 3.");
@@ -215,14 +228,14 @@ export function checkRestore(rows: Row[], current: Row[], store: Journal) {
 
 export async function recordBackupRequest(store: Journal, rows: Row[]) {
   const requested = new Date().toISOString();
-  await store.transaction("rw", store.revisions, store.recovery, async () => {
-    if (!checkRestore(rows, await store.revisions.toArray(), store))
+  await store.atomic((state) => {
+    if (!checkRestore(rows, state.rows, store))
       throw Error("Records changed during download. Request a fresh backup.");
-    await store.recovery.put({
+    state.receipt = {
       key: "lastBackup",
       requested,
       revisions: rows.length,
-    });
+    };
   });
 }
 
@@ -232,13 +245,15 @@ export async function restore(
   store = profile,
 ) {
   const { rows } = validate(backup);
-  return store.transaction("rw", store.revisions, store.recovery, async () => {
-    const current = await store.revisions.toArray();
+  if (backup.format === "dhavin/6" && !store.unlocked)
+    throw Error("Enable an encrypted vault first.");
+  return store.atomic((state) => {
+    const current = state.rows;
     if (snapshotKey(current) !== expected)
       throw Error("Entries changed during review. Check the backup again.");
     if (checkRestore(rows, current, store)) return;
-    await store.revisions.clear();
-    await store.revisions.bulkAdd(rows);
-    await store.recovery.clear();
+    state.replace = true;
+    state.rows = rows;
+    state.receipt = undefined;
   });
 }

@@ -11,7 +11,7 @@ import {
   draftSchema,
   type Row,
 } from "./records";
-import { type Journal, write } from "./store";
+import { type Journal, writeIn } from "./store";
 import { repeated, summary, details, isJournal, activity } from "./daily";
 import { shakeDraft, dayTotals } from "./nutrition/domain";
 import { taskDraft } from "./planner/domain";
@@ -72,9 +72,21 @@ function answer(
       )
         continue;
       hits.push(
-        [d.topic, d.text, status, memory.verification, d.day + " v" + rev].join(
-          " · ",
-        ),
+        [
+          d.topic,
+          d.text,
+          d.document?.archive
+            ? [
+                d.document.archive.status,
+                d.document.archive.date_context,
+                d.document.archive.sensitivity,
+              ]
+                .filter(Boolean)
+                .join(" · ")
+            : status,
+          memory.verification,
+          d.day + " v" + rev,
+        ].join(" · "),
       );
     }
     const visible = hits.slice(0, 6);
@@ -313,8 +325,8 @@ export async function approveCard(
     card.data.kind !== card.kind
   )
     throw Error("Unsupported action.");
-  return store.transaction("rw", store.revisions, async () => {
-    const rows = await store.revisions.toArray();
+  return store.atomic((state) => {
+    const rows = state.rows;
     const fresh = classify(card.source, latest(rows), local()[0]);
     const retry = rows.find((r) => r.op === op);
     if (!fresh.data || fresh.kind !== card.kind)
@@ -327,7 +339,7 @@ export async function approveCard(
       (!retry && fresh.duplicate !== card.duplicate)
     )
       throw Error("Records changed. Review this statement again.");
-    return write(
+    return writeIn(
       {
         op,
         data: current,
@@ -336,6 +348,7 @@ export async function approveCard(
         confirmed: card.duplicate,
       },
       store,
+      state,
     );
   });
 }

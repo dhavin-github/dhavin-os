@@ -69,7 +69,8 @@ it("upgrades a populated v1 store without rewriting history, then reopens and re
   const upgraded = new Journal(name);
   try {
     await upgraded.open();
-    expect(upgraded.verno).toBe(2);
+    expect(upgraded.verno).toBe(3);
+    expect(await upgraded.vault.count()).toBe(0);
     expect(await upgraded.recovery.count()).toBe(0);
     expect(await upgraded.revisions.toArray()).toEqual(rows);
     expect(await write(original, upgraded)).toEqual(first);

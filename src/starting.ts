@@ -1,3 +1,4 @@
+import { comparable, sameDocument } from "./archive";
 import {
   draftSchema,
   latest,
@@ -12,7 +13,7 @@ import {
   profile,
   snapshotKey,
   uuid,
-  write,
+  writeIn,
   type Journal,
   type Write,
 } from "./store";
@@ -167,7 +168,9 @@ function duplicate(a: Draft, b: Draft) {
   if (
     a.document &&
     b.document &&
-    a.document.fingerprint === b.document.fingerprint
+    (sameDocument(a.document, b.document) ||
+      ((a.document.archive || b.document.archive) &&
+        comparable(a.text) === comparable(b.text)))
   )
     return true;
   return (
@@ -214,7 +217,7 @@ export function propose(
 // Only compensate the original Setup revisions. If any one has changed,
 // write() rejects its stale parent and Dexie rolls back the whole batch.
 export function undoStarting(ops: string[], store = profile) {
-  return store.transaction("rw", store.revisions, async () => {
+  return store.atomic((state) => {
     if (
       store.demo ||
       !ops.length ||
@@ -222,10 +225,12 @@ export function undoStarting(ops: string[], store = profile) {
       new Set(ops).size !== ops.length
     )
       throw Error("Invalid starting batch.");
-    for (const previous of await store.revisions.bulkGet(ops)) {
+    for (const previous of ops.map((op) =>
+      state.rows.find((r) => r.op === op),
+    )) {
       if (previous?.source !== "Setup" || previous.rev !== 1)
         throw Error("Starting entries have changed.");
-      await write(
+      writeIn(
         {
           previous,
           data: previous.data,
@@ -234,6 +239,7 @@ export function undoStarting(ops: string[], store = profile) {
           op: uuid(),
         },
         store,
+        state,
       );
     }
   });
@@ -243,8 +249,8 @@ export function saveStarting(
   expected: string,
   store: Journal = profile,
 ) {
-  return store.transaction("rw", store.revisions, async () => {
-    const rows = await store.revisions.toArray();
+  return store.atomic((state) => {
+    const rows = state.rows;
     if (
       store.demo ||
       !changes.length ||
@@ -290,7 +296,7 @@ export function saveStarting(
           "Use distinct topics or save one report per topic at a time.",
         );
       selected.push(data);
-      await write({ ...c, data }, store);
+      writeIn({ ...c, data }, store, state);
     }
   });
 }
