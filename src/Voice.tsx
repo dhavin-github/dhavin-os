@@ -36,7 +36,9 @@ function release(stream: MediaStream) {
 
 export default function Voice({
   onTranscript,
+  onReview,
 }: {
+  onReview: (text: string) => void;
   onTranscript: (text: string) => void;
 }) {
   const [step, setStep] = useState<Step>("checking");
@@ -272,6 +274,15 @@ export default function Voice({
             onClick={() => onTranscript(transcript.trim())}
           >
             Use transcript
+          </button>
+        )}
+        {step === "editing" && (
+          <button
+            className="sub"
+            disabled={!transcript.trim()}
+            onClick={() => onReview(transcript.trim())}
+          >
+            Review with assistant
           </button>
         )}
         {!["checking", "disabled", "ready"].includes(step) && (

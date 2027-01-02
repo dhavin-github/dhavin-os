@@ -41,6 +41,36 @@ try {
   }, wav);
   await page.goto(origin + "/");
   const button = (name) => page.getByRole("button", { name, exact: true });
+  // With the private preview, also exercise the real consent and inference
+  // path in an empty encrypted profile, without touching a user's journal.
+  const integrated = process.env.DHAVIN_TEST_MEMORY === "1";
+  const password = "synthetic-only-vault-passphrase";
+  if (integrated) {
+    await button("Data and privacy settings").click();
+    await button("Enable vault").click();
+    await page.getByLabel("Vault password", { exact: true }).fill(password);
+    await page.getByLabel("Confirm vault password").fill(password);
+    await button("Create encrypted vault").click();
+    await expect(button("Unlock")).toBeVisible();
+    await page.getByLabel("Vault password", { exact: true }).fill(password);
+    await button("Unlock").click();
+    await button("Set up memory").click();
+    await page.getByLabel("Current focus").fill("Finish the atlas");
+    await page
+      .getByLabel("Background notes")
+      .fill("Not approved synthetic example");
+    await button("Review entries").click();
+    const item = page
+      .locator(".proposal")
+      .filter({ hasText: "Finish the atlas" });
+    await item.getByRole("button", { name: "Edit details" }).click();
+    await item.getByLabel("Verification").selectOption("Confirmed");
+    await item.getByRole("button", { name: "Finish editing" }).click();
+    await button("Save 2 entries").click();
+    await expect(page.getByRole("status")).toHaveText("Starting entries saved");
+    await button("Dismiss").click();
+    await button("Today").click();
+  }
   await button("Voice input").click();
   await button("Start recording").click();
   await expect(button("Stop")).toBeVisible();
@@ -63,12 +93,44 @@ try {
   expect(actual).toBe(
     "I finished a push workout today and took a walk after lunch.",
   );
-  await button("Use transcript").click();
-  await expect(page.getByLabel("Capture an entry")).toHaveValue(actual);
-  await expect(page.locator(".entry")).toHaveCount(0);
-  console.log(
-    "Exact synthetic match; transcript transferred without recording a journal entry.",
-  );
+  if (integrated) {
+    const question = "What should I focus on?";
+    await field.fill(question);
+    await button("Review with assistant").click();
+    await button("Ask memories").click();
+    await expect(page.getByLabel("Memory question")).toHaveValue(question);
+    await expect(page.getByRole("dialog")).not.toContainText(
+      "Not approved synthetic example",
+    );
+    await page.getByRole("checkbox", { name: /Current focus/ }).check();
+    const answer = page.waitForResponse(origin + "/__local/conversation");
+    await button("Ask Qwen").click();
+    const reply = await answer;
+    expect(reply.status()).toBe(200);
+    expect(reply.request().postDataJSON().memories).toHaveLength(1);
+    expect(reply.request().postData()).not.toMatch(
+      /Not approved|synthetic-only|push workout/,
+    );
+    await expect(page.locator(".memoryAnswer")).toContainText(
+      "Finish the atlas” [M1]",
+    );
+    await expect(page.getByRole("dialog")).toContainText(
+      "Qwen selected sources",
+    );
+    await button("Close").click();
+    await button("Lock vault").click();
+    await expect(button("Unlock")).toBeVisible();
+    console.log(
+      "Exact synthetic transcript, edited question, checked citation via Qwen, vault relocked.",
+    );
+  } else {
+    await button("Use transcript").click();
+    await expect(page.getByLabel("Capture an entry")).toHaveValue(actual);
+    await expect(page.locator(".entry")).toHaveCount(0);
+    console.log(
+      "Exact synthetic match; transcript transferred without recording a journal entry.",
+    );
+  }
 } finally {
   await browser.close();
 }

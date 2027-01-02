@@ -2,6 +2,14 @@ import { request, type IncomingMessage, type ServerResponse } from "node:http";
 import type { Plugin } from "vite";
 import { z } from "zod";
 import {
+  conversationInput,
+  conversationPath,
+  grounded,
+  memoryCompletion,
+  readOnlyNotice,
+  type ConversationInput,
+} from "../src/conversation.ts";
+import {
   checkedSpans,
   completion,
   languageHeader,
@@ -24,16 +32,22 @@ const resultSchema = z.object({
   ]),
 });
 
-export function decodeCompletion(text: string, value: unknown) {
+function content(value: unknown) {
   const {
     choices: [choice],
   } = resultSchema.parse(value);
-  return checkedSpans(text, JSON.parse(choice.message.content));
+  return JSON.parse(choice.message.content) as unknown;
 }
 
-// No fetch redirects, inherited proxy settings, auth headers, or URL from the UI.
-function inferLocal(text: string): Promise<unknown> {
-  const payload = Buffer.from(JSON.stringify(completion(text, false)));
+export function decodeCompletion(text: string, value: unknown) {
+  return checkedSpans(text, content(value));
+}
+
+// No redirects, proxies, auth headers or destination supplied by the browser.
+function inferLocal(requestBody: unknown): Promise<unknown> {
+  const key = process.env.DHAVIN_LLM_KEY;
+  if (!key || !/^[!-~]{1,512}$/.test(key)) throw Error();
+  const payload = Buffer.from(JSON.stringify(requestBody));
   return new Promise((resolve, reject) => {
     const req = request(
       {
@@ -44,6 +58,7 @@ function inferLocal(text: string): Promise<unknown> {
         agent: false,
         signal: AbortSignal.timeout(19000),
         headers: {
+          Authorization: "Bearer " + key,
           "Content-Type": "application/json",
           "Content-Length": payload.length,
         },
@@ -89,7 +104,10 @@ async function readJSON(input: IncomingMessage, cap: number) {
 
 export function languageHandler(
   enabled: boolean,
-  infer: (text: string) => Promise<unknown> = inferLocal,
+  infer: (text: string) => Promise<unknown> = (text) =>
+    inferLocal(completion(text, false)),
+  ask: (input: ConversationInput) => Promise<unknown> = (input) =>
+    inferLocal(memoryCompletion(input)),
 ) {
   let busy = false;
   return async (
@@ -97,7 +115,8 @@ export function languageHandler(
     res: ServerResponse,
     next: () => void,
   ) => {
-    if (req.url !== languagePath) return next();
+    const conversation = req.url === conversationPath;
+    if (!conversation && req.url !== languagePath) return next();
     const { headers, socket } = req;
     res.setHeader("Cache-Control", "no-store");
     res.setHeader("Content-Type", "application/json");
@@ -118,7 +137,7 @@ export function languageHandler(
       headers.origin !== "http://" + headers.host ||
       (headers["sec-fetch-site"] &&
         headers["sec-fetch-site"] !== "same-origin") ||
-      headers[languageHeader] !== "extract-v1" ||
+      headers[languageHeader] !== (conversation ? "memory-v1" : "extract-v1") ||
       headers.cookie ||
       headers.authorization ||
       headers["proxy-authorization"] ||
@@ -134,16 +153,24 @@ export function languageHandler(
     busy = true;
     const timer = setTimeout(() => req.destroy(), 2_000);
     try {
-      let text: string;
+      let input: string | ConversationInput;
       try {
-        text = languageInput.parse(await readJSON(req, length)).text;
+        const body = await readJSON(req, length);
+        input = conversation
+          ? conversationInput.parse(body)
+          : languageInput.parse(body).text;
       } catch {
         return finish(400);
       } finally {
         clearTimeout(timer);
       }
       if (res.destroyed) return;
-      const parts = decodeCompletion(text, await infer(text));
+      if (typeof input !== "string") {
+        if (readOnlyNotice(input)) return finish(400);
+        const answer = grounded(input, content(await ask(input)));
+        return finish(200, JSON.stringify(answer));
+      }
+      const parts = decodeCompletion(input, await infer(input));
       finish(200, JSON.stringify({ parts }));
     } catch {
       // Do not forward validation diagnostics, local runtime errors or prompts.

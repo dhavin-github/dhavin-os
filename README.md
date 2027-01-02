@@ -1,10 +1,13 @@
 # Dhavin OS
 
 A local-first journal, memory library and weekly planner with optional document
-import, daily records, a rules-based assistant and laptop dictation. See the
+import, encrypted live storage, daily records, opt-in local AI and laptop dictation. See the
 [private evaluation guide](docs/field-guide.md) for the full demo, recovery
 checklist and Samsung Galaxy S23 USB test.
-**Use synthetic data for evaluation.** The main profile starts empty.
+**Start with synthetic data.** The main profile starts empty and unencrypted.
+Use [the private laptop walkthrough](docs/private-trial.md) to enable the vault
+and verify independent recovery **before** trying personal data. Do not rely on
+the preview as your only copy.
 The separate demo opens the original sample database.
 There is no sync, hosted service, bundled model or external account. The
 production preview's optional offline speech and classification bridges are
@@ -31,6 +34,11 @@ Press Ctrl+C to stop the server. Close all app tabs before checking a rebuilt ve
 For development use `npm run dev`. Service workers are enabled in the production
 build only. Opening index.html directly cannot provide a reliable offline app.
 
+The plain preview above runs without inference. For the verified private Windows
+preview use [the pinned launcher](docs/models.md#private-preview) **instead**.
+For personal-review-draft-1 paired with Markdown use the [archive guide](docs/archive.md).
+Classified archive entries cannot be saved in the practice profile.
+
 ## Getting to know me
 
 In the main profile, **Set up memory** or **Add context** opens optional
@@ -42,7 +50,7 @@ remains available on later visits; closed or reloaded drafts are not recovered.
 Choose or drop up to eight synthetic files. Check the local previews, then
 **Review entries**. Document paragraphs start unchecked. Select one, **Edit
 details**, give it a category and topic, and decide whether to retain an extra
-original excerpt. Only checked wording, format, paragraph number and a content
+original excerpt. For ordinary files only checked wording, format, paragraph number and a content
 fingerprint are saved by default for file passages. Accepting an unchanged
 paragraph saves that paragraph verbatim. Fingerprints can reveal matches and
 are not encryption. No file names, files or excluded passages go into history.
@@ -108,7 +116,7 @@ The demo and main databases share one origin and are not a security boundary.
   flexible session, review the suggested move before approving the lab change
   separately. Approving one does not commit the other.
 
-Backups with these record types require a version 4 reader. Keep a pre-upgrade
+Backups with these record types require at least a version 4 reader. Keep a pre-upgrade
 backup; do not open an upgraded history with an older build.
 
 ## Assistant and dictation (main profile)
@@ -125,11 +133,13 @@ an exchange or write actions. It can read the active profile.
 
 **Voice → Start recording → Stop → Transcribe on laptop** requires a
 [configured local speech preview](docs/voice.md). Edit and choose **Use
-transcript**, then review in Today. The keyboard's own dictation is separate
+transcript** for Today or **Review with assistant** to check the edited message
+without saving. The keyboard's own dictation is separate
 and may use external services. **Try local model** only sends the selected
 message to an explicitly enabled loopback classifier, never the profile.
-See [assessment and benchmark](docs/models.md). The classifier is not
-required and no local LLM result has been established.
+**Ask memories → Ask Qwen** is a separate, read-only source selection tool:
+you check the confirmed memories to share per question. Enter searches locally.
+See [actual results and limitations](docs/models.md). Neither path authorizes writes.
 
 ## Two-minute walkthrough
 
@@ -170,7 +180,7 @@ file in the original profile. If all revisions match, no replacement is offered.
 1. In Data & privacy, choose Back up. Use a unique passphrase of at least 12
    characters. Store it separately. Copy the downloaded .dhavin file off-device.
 2. Open the same build in a new normal browser profile. Select the same mode
-   (personal or demo). Choose Restore, select the backup, enter its passphrase
+   (personal or demo). For protected history, create and unlock the target vault first. Choose Restore, select the backup, enter its passphrase
    and review the timestamp and counts.
 3. Confirm replacement only after checking the target. If history exists, check
    the acknowledgement before choosing Replace local data. This replaces all local
@@ -180,10 +190,11 @@ file in the original profile. If all revisions match, no replacement is offered.
 
 Backups use Web Crypto AES-256-GCM with a fresh 96-bit IV and PBKDF2-SHA256
 with a fresh 128-bit salt and 600,000 iterations. The passphrase is unrecoverable.
-The encrypted file limit is 32 MiB. The independent JSON export contains readable
+The encrypted file limit is 32 MiB. In unprotected practice/demo profiles only, the JSON export contains readable
 private text including undone records. It cannot be imported. Keep exports out of Git.
 
-Browser records have no app-level encryption. Storage may be evicted or cleared.
+Enable vault to encrypt live records. Enabling on a nonempty profile requires a
+current matching encrypted backup. Storage may still be evicted or cleared.
 Request persistence in settings where available. Only external backups protect
 against loss of the whole profile. Undo preserves history and is not erasure.
 
@@ -194,8 +205,9 @@ origin. Gate 3A adds a local metadata table on first open. Gate 3B reads older
 memories without rewriting them. Download history stays local and is never imported.
 Backups use the highest required version across **all** revisions, even
 withdrawn ones: 1 for original records, 2 for typed memory, 3 for document
-references, 4 for daily records/plans and 5 for explicitly kept exchanges.
-This build reads versions 1–5. Older builds cannot restore newer files. To roll back, use a separate browser profile and your pre-upgrade
+references, 4 for daily records/plans, 5 for explicitly kept exchanges and
+6 for archive references or any protected backup.
+This build reads versions 1–6. Older builds cannot restore newer files. To roll back, use a separate browser profile and your pre-upgrade
 backup, not an in-place downgrade. See the [verification record](docs/review.md).
 
 ## Verification

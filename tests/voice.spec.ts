@@ -88,6 +88,37 @@ function counts(page: Page) {
   });
 }
 
+test("approved transcript opens editable assistant review, not an automatic save or model request", async ({
+  page,
+}) => {
+  const posts: string[] = [];
+  page.on("request", (r) => {
+    if (r.method() === "POST" && !r.url().endsWith("/__local/speech"))
+      posts.push(r.url());
+  });
+  const uploads = await setup(page);
+  await button(page, "Close").click();
+  const composer = page.getByLabel("Capture an entry");
+  await composer.fill("A separate draft");
+  await button(page, "Voice input").click();
+  await button(page, "Start recording").click();
+  await button(page, "Stop").click();
+  await button(page, "Transcribe on laptop").click();
+  const transcript = page.getByLabel("Transcript", { exact: true });
+  await expect(transcript).toHaveValue("Note: A synthetic walk");
+  await transcript.fill("Finished a push workout, felt tired today");
+  await button(page, "Review with assistant").click();
+  await expect(page.locator(".intent strong")).toHaveText([
+    "Workout",
+    "Reflection",
+  ]);
+  await button(page, "Close").click();
+  await expect(composer).toHaveValue("A separate draft");
+  await expect(page.locator(".entry")).toHaveCount(0);
+  expect(uploads).toHaveLength(1);
+  expect(posts).toEqual([]);
+});
+
 test("voice cancellation and dismissal release tracks and send no audio", async ({
   page,
 }) => {

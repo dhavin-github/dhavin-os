@@ -23,7 +23,7 @@ input or save capability.
   files, 5 MiB each, 10 MiB total. Extract sequentially. At most 64,000
   extracted characters combined, 80 proposals, 8,000 characters per passage.
   Split larger documents at source. The import is not a backup reader.
-- Text and Markdown are UTF-8, not rendered. JSON objects and arrays become
+- Text and Markdown are UTF-8, not rendered. Except for the separately validated [personal review draft](archive.md), JSON objects and arrays become
   path/value lines. Nulls, empty strings and empty containers are omitted;
   numbers use JavaScript precision. Quote precise identifiers and amounts.
   JSON is for review, not lossless archival: duplicate keys resolve to the last

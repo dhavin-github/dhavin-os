@@ -93,6 +93,97 @@ dialog:has(.assistant) .modalTop {
 .assistant .dailyNav {
   margin-top: 8px;
 }
+.memoryConversation {
+  overflow-wrap: anywhere;
+}
+.memoryBar {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+}
+.memoryBar h3 {
+  margin: 0;
+}
+.memoryPicker {
+  margin: 14px 0;
+  padding: 0;
+  border: 0;
+  min-width: 0;
+}
+.memoryPicker legend {
+  font-weight: 600;
+  padding: 0 0 6px;
+}
+.memoryChoices {
+  max-height: clamp(135px, 27vh, 270px);
+  overflow-y: auto;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+}
+.memoryChoices label,
+.memoryConversation .sharePrior {
+  display: flex;
+  gap: 10px;
+  align-items: flex-start;
+  margin: 0;
+  padding: 10px;
+  cursor: pointer;
+  font-size: 14px;
+  font-weight: 400;
+  line-height: 1.45;
+}
+.memoryChoices label + label {
+  border-top: 1px solid var(--line);
+}
+.memoryChoices label:has(:checked) {
+  background: var(--soft);
+}
+.memoryConversation input[type="checkbox"] {
+  min-height: 0;
+  flex: 0 0 18px;
+  width: 18px;
+  height: 18px;
+  margin: 2px 0;
+  padding: 0;
+  accent-color: var(--forest);
+}
+.memoryChoices small,
+.sourceText {
+  display: block;
+}
+.memoryChoices small,
+.memoryCitations {
+  color: var(--muted);
+  font-size: 13px;
+}
+.memoryAnswer,
+.sourceText {
+  white-space: pre-wrap;
+}
+.memoryAnswer {
+  margin-top: 8px;
+  padding: 14px;
+  border-radius: 14px;
+  color: var(--forest);
+  background: var(--soft);
+  line-height: 1.5;
+}
+.memoryCitations {
+  margin-top: 6px;
+  padding: 0;
+  list-style: none;
+}
+.memoryConversation .archiveContext {
+  display: block;
+  margin-block: 4px;
+  padding-inline-start: 9px;
+  border-inline-start: 3px solid var(--forest);
+  color: var(--forest);
+  font-weight: 600;
+  white-space: pre-wrap;
+}
 @media (max-width: 480px) {
   .composer .dailyNav {
     justify-content: space-between;

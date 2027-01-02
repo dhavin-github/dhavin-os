@@ -1,3 +1,4 @@
+import { archiveDetails } from "./archive";
 import {
   useLayoutEffect,
   useId,
@@ -198,6 +199,11 @@ export function Details({
                     : r.data.document.edited
                       ? "Edited interpretation"
                       : "Source statement"}
+                </p>
+              )}
+              {r.data.document?.archive && (
+                <p className="fine content">
+                  {archiveDetails(r.data.document.archive)}
                 </p>
               )}
               {r.original !== r.data.text && <p>Input · {r.original}</p>}

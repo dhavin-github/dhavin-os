@@ -1,3 +1,4 @@
+import { archiveSchema } from "./archive";
 import { z } from "zod";
 
 import { taskSchema, taskShape } from "./planner/domain";
@@ -69,6 +70,7 @@ export const draftSchema = z
       .strictObject({
         format: z.enum(["TXT", "MD", "JSON", "PDF", "DOCX"]),
         part: z.int().min(1).max(80),
+        archive: archiveSchema.optional(),
         fingerprint: z.string().regex(/^[a-f0-9]{64}$/),
         quoted: z.boolean(),
         edited: z.boolean(),
@@ -98,6 +100,7 @@ export const draftSchema = z
               !d.journal.travel &&
               !d.journal.energy &&
               !d.journal.mood)))) &&
+      (!d.document?.archive || d.document.format === "JSON") &&
       (!d.document || !!d.memory) &&
       (!d.memory ||
         (d.memory.category === "Preference"

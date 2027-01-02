@@ -1,5 +1,16 @@
 # Local cycle • live checklist
 
+## Private local cycle · 2 January 2027
+
+See [current verification](review.md), [private setup and recovery](private-trial.md),
+[measured inference](models.md), [archive format](archive.md), [voice](voice.md)
+and the [S23 USB drill](field-guide.md#galaxy-s23-browser-first-usb-only).
+Local CPU inference, checked memory citations, encrypted live storage, v6 recovery
+and synthetic transcription are implemented. The microphone, physical S23 and
+actual personal documents were not used. No merge, sync or release.
+
+## Previous cycle · 27 December 2026 (historical)
+
 Baseline: 7aa2038 (open #3 on #2). Windows: 36 unit tests, production build and 24 browser tests passed. No reported failing baseline checks. Synthetic data only.
 
 | Status | Interface and acceptance check |

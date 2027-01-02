@@ -5,8 +5,15 @@ import { available, propose, saveStarting, type Answers } from "./starting";
 import { DocumentPicker } from "./DocumentPicker";
 import { fromDocuments, retention, type DocumentPreview } from "./documents";
 import EntryFields, { GoalConsent } from "./EntryFields";
+import { archiveDetails, sameDocument } from "./archive";
 
-type Choice = { key: string; command: Write; selected: boolean };
+type Choice = {
+  key: string;
+  command: Write;
+  selected: boolean;
+  similarTo?: string;
+  distinct?: boolean;
+};
 
 export type Resume = {
   answers: Answers;
@@ -27,6 +34,7 @@ function ReviewItem({
   const [editing, setEditing] = useState(false);
   const { command, selected } = item;
   const { data, original } = command;
+  const archive = data.document?.archive;
   const current = entries.find((row) => sameTopic(row.data, data));
   const change = (attrs: Partial<Write>) =>
     update({ ...item, command: { ...command, ...attrs } });
@@ -41,6 +49,7 @@ function ReviewItem({
             update({
               ...item,
               selected: e.target.checked,
+              distinct: false,
               command: {
                 ...command,
                 goalApproved: false,
@@ -64,15 +73,35 @@ function ReviewItem({
       </label>
       {data.document && (
         <p className="fine">
-          {data.document.format} · paragraph {data.document.part} ·{" "}
-          {data.document.fingerprint.slice(0, 8)} ·{" "}
+          {data.document.format} · {archive ? "item" : "paragraph"}{" "}
+          {data.document.part} · {data.document.fingerprint.slice(0, 8)} ·{" "}
           {data.text !== original
             ? "Edited interpretation"
             : "Source statement"}
         </p>
       )}
+      {archive && <p className="fine">{archiveDetails(archive)}</p>}
+      {item.similarTo && (
+        <details>
+          <summary>Possible duplicate · compare wording</summary>
+          <p className="fine content">{item.similarTo}</p>
+        </details>
+      )}
       {selected && (
         <>
+          {item.similarTo && (
+            <label className="reviewItem">
+              <input
+                type="checkbox"
+                checked={!!item.distinct}
+                disabled={busy}
+                onChange={(e) =>
+                  update({ ...item, distinct: e.target.checked })
+                }
+              />
+              I reviewed the similar wording. Keep this as a distinct memory.
+            </label>
+          )}
           <button
             type="button"
             className="proposalEdit"
@@ -94,10 +123,15 @@ function ReviewItem({
                 entries={entries}
                 mode="review"
                 change={(next) =>
-                  change({
-                    data: next,
-                    goalApproved: false,
-                    confirmed: undefined,
+                  update({
+                    ...item,
+                    distinct: false,
+                    command: {
+                      ...command,
+                      data: next,
+                      goalApproved: false,
+                      confirmed: undefined,
+                    },
                   })
                 }
               />
@@ -166,7 +200,9 @@ export default function Setup({
   done,
   resume,
   pause,
+  protectedProfile,
 }: {
+  protectedProfile: boolean;
   resume?: Resume;
   pause: (state?: Resume) => void;
   rows: Row[];
@@ -185,6 +221,21 @@ export default function Setup({
   const selected = choices
     .filter((item) => item.selected)
     .map((item) => item.command);
+  const vaultRequired =
+    !protectedProfile && selected.some((c) => c.data.document?.archive);
+  const overlap = selected.some(
+    (a, i) =>
+      a.data.document?.archive &&
+      selected
+        .slice(i + 1)
+        .some(
+          (b) =>
+            b.data.document && sameDocument(a.data.document!, b.data.document),
+        ),
+  );
+  const unreviewed = choices.some(
+    (c) => c.selected && c.similarTo && !c.distinct,
+  );
   // A save in another tab must not hide a field the user is still editing.
   const [prompts] = useState(() =>
     available(
@@ -202,6 +253,7 @@ export default function Setup({
     warn("");
     if (!reviewing) {
       let changes: Write[];
+      let similarItems = new Map<string, string>();
       try {
         changes = propose(answers, entries, prompts);
         skip(0);
@@ -210,6 +262,7 @@ export default function Setup({
           const prepared = await fromDocuments(docs, entries, changes);
           skip(prepared.skipped);
           changes = prepared.changes;
+          similarItems = prepared.similarItems;
         }
       } catch (e) {
         return warn(
@@ -233,18 +286,26 @@ export default function Setup({
             command.original,
             command.data.document,
           ]);
-          return (
-            choices.find((item) => item.key === key) ?? {
-              key,
-              command,
-              selected: !command.data.document,
-            }
-          );
+          const prior = choices.find((item) => item.key === key);
+          const similarTo = similarItems.get(command.op);
+          return prior
+            ? {
+                ...prior,
+                similarTo,
+                distinct: prior.similarTo === similarTo && prior.distinct,
+              }
+            : {
+                key,
+                command,
+                similarTo,
+                selected: !command.data.document,
+              };
         }),
       );
       review(snapshotKey(rows));
       return;
     }
+    if (vaultRequired || overlap || unreviewed) return;
     for (const { data, confirmed, goalApproved } of selected) {
       if (data.memory?.category === "Goal" && !goalApproved)
         return warn("Approve the goal or deselect it.");
@@ -318,6 +379,16 @@ export default function Setup({
       {reviewing && skipped > 0 && (
         <p className="fine">Skipped {skipped} duplicate document passages.</p>
       )}
+      {docs.some((d) => d.items) && (
+        <p className="fine">
+          Personal archive · each item starts unchecked. Keep a summary or its
+          source, not both. Links retain IDs and source fingerprints, not other
+          passages. Status, sensitivity, dates and review cues are context only.
+          No tasks, journal entries or reminders are created.
+          {!protectedProfile &&
+            " Enable vault in Data & privacy before saving archive items."}
+        </p>
+      )}
       {!reviewing ? (
         <>
           <p className="fine">
@@ -387,6 +458,19 @@ export default function Setup({
       )}
       <div className="setupActions">
         {error && <p role="alert">{error}</p>}
+        {reviewing && vaultRequired && (
+          <p role="alert">
+            Enable vault in Data &amp; privacy before saving archive items.
+          </p>
+        )}
+        {reviewing && overlap && (
+          <p role="alert">
+            Choose either a summary or its matching source, not both.
+          </p>
+        )}
+        {reviewing && unreviewed && (
+          <p role="alert">Review the possible duplicate before saving.</p>
+        )}
         {reviewing && (
           <button
             type="button"
@@ -403,7 +487,11 @@ export default function Setup({
         <button
           className="primary"
           type="submit"
-          disabled={busy || (reviewing && !selected.length)}
+          disabled={
+            busy ||
+            (reviewing &&
+              (!selected.length || vaultRequired || overlap || unreviewed))
+          }
         >
           {reviewing
             ? "Save " +

@@ -3,11 +3,13 @@ import Assistant from "./Assistant";
 import { route } from "./intents";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
-import { useLiveQuery } from "dexie-react-hooks";
+import { VaultGate } from "./VaultGate";
+import type { Contents } from "./vault";
 import {
   Mic,
   MessageCircle,
   LockKeyhole,
+  Lock,
   CalendarDays,
   Inbox,
   Ellipsis,
@@ -69,7 +71,7 @@ const demo = store.demo;
 type Page =
   "Today" | "History" | "Memory" | "Inbox" | "Week" | "Nutrition" | "Habits";
 type View =
-  | { type: "chat"; privateMode: boolean; initial: string }
+  | { type: "chat"; privateMode: boolean; initial: string; fromVoice?: boolean }
   | { type: "voice" | "help" | "settings" | "setup" | "more" }
   | { type: "entry"; row: Row }
   | { type: "edit"; data: Draft; previous?: Row; fromComposer?: boolean };
@@ -88,9 +90,15 @@ const commands = [
   "Reflection yesterday: I slept well",
   "I prefer evening workouts",
 ];
-function App() {
-  const loaded = useLiveQuery(() => store.revisions.toArray());
-  const rows = loaded ?? [];
+function App({
+  rows,
+  receipt,
+  lockNow,
+}: {
+  rows: Row[];
+  receipt: Contents["receipt"];
+  lockNow: () => void;
+}) {
   const entries = useMemo(() => latest(rows), [rows]);
   const [nutritionEdit, setNutritionEdit] = useState<Row>();
   const [repeat, reprompt] = useState<{ current: Row; cmd: Write }>();
@@ -366,12 +374,6 @@ function App() {
         .toLowerCase()
         .includes(query.trim().toLowerCase()),
   );
-  if (!loaded)
-    return (
-      <main>
-        <p role="status">Opening local records…</p>
-      </main>
-    );
   const title =
     view?.type === "voice"
       ? "Local dictation"
@@ -422,6 +424,16 @@ function App() {
             )}
           </nav>
           <div className="tools">
+            {store.unlocked && (
+              <button
+                className="icon secureLock"
+                aria-label="Lock vault"
+                title="Lock all tabs"
+                onClick={lockNow}
+              >
+                <Lock size={18} />
+              </button>
+            )}
             {!demo && page !== "Today" && (
               <button
                 className="icon"
@@ -560,6 +572,18 @@ function App() {
             </section>
             {!demo && (
               <>
+                {!store.unlocked && (
+                  <div className="vaultBar">
+                    <span className="fine">Unencrypted · practice only</span>
+                    <button
+                      className="sub"
+                      onClick={() => setView({ type: "settings" })}
+                    >
+                      <LockKeyhole size={16} />
+                      Protect my data
+                    </button>
+                  </div>
+                )}
                 <TodayPlan {...moduleProps} />
                 <Habits {...moduleProps} compact />
               </>
@@ -666,7 +690,9 @@ function App() {
         <footer>
           {demo
             ? "Demo profile · Sample entries included"
-            : "Local preview · Avoid sensitive data"}{" "}
+            : store.unlocked
+              ? "Encrypted vault · auto-lock on"
+              : "Unencrypted preview · Avoid sensitive data"}{" "}
           <span>·</span> IST
           {(demo || context.length > 0 || page !== "Today") && (
             <div>{profileLink}</div>
@@ -730,6 +756,14 @@ function App() {
         <Modal title={title} close={close}>
           {view.type === "voice" && (
             <Voice
+              onReview={(t) =>
+                setView({
+                  type: "chat",
+                  privateMode: false,
+                  initial: t,
+                  fromVoice: true,
+                })
+              }
               onTranscript={(t) => {
                 const combined = [text, t].filter(Boolean).join(" ");
                 if (combined.length > 8000) {
@@ -751,7 +785,7 @@ function App() {
               initial={view.initial}
               privateMode={view.privateMode}
               entries={entries}
-              onUsed={setText}
+              onUsed={view.fromVoice ? () => {} : setText}
               inspect={open}
             />
           )}
@@ -811,14 +845,15 @@ function App() {
                 ))}
               </div>
               <p>
-                Press Enter to save or Shift + Enter for a new line. Use your
-                keyboard’s dictation button for voice input. Avoid sensitive
-                details in this preview.
+                Press Enter to save or Shift + Enter for a new line. Use Voice
+                for editable local dictation. Enable the vault before entering
+                personal details.
               </p>
             </>
           )}
           {view.type === "setup" && !demo && (
             <Setup
+              protectedProfile={store.unlocked}
               resume={resume}
               pause={(s) => {
                 pause(s);
@@ -835,6 +870,8 @@ function App() {
           )}
           {view.type === "settings" && (
             <Recovery
+              receipt={receipt}
+              lockNow={lockNow}
               store={store}
               rows={rows}
               done={() => {
@@ -958,7 +995,15 @@ function App() {
 
 const root = createRoot(document.getElementById("root")!);
 (demo ? startDemo() : profile.open())
-  .then(() => root.render(<App />))
+  .then(() =>
+    root.render(
+      <VaultGate store={store}>
+        {(data, lockNow) => (
+          <App rows={data.rows} receipt={data.receipt} lockNow={lockNow} />
+        )}
+      </VaultGate>,
+    ),
+  )
   .catch(() =>
     root.render(
       <main>

@@ -1,14 +1,17 @@
 import { ImportError, checkLength, utf8 } from "./limits";
+import { isArchive, readArchive, type ArchivePreview } from "../archive";
 
-function structured(raw: string) {
-  const root: unknown = JSON.parse(raw);
-  if (!root || typeof root !== "object") throw Error();
+function structured(root: object) {
   let output = "";
   let count = 0;
   function visit(value: unknown, path: string, depth: number) {
     if (depth > 12 || ++count > 4000)
       throw new ImportError("Split this JSON into smaller, less nested files.");
     if (value !== null && typeof value === "object") {
+      if (depth && isArchive(value))
+        throw new ImportError(
+          "Choose one personal archive as a top-level JSON object.",
+        );
       for (const [key, item] of Object.entries(value)) {
         visit(
           item,
@@ -35,7 +38,7 @@ function structured(raw: string) {
   return output;
 }
 
-export async function extract(file: File): Promise<string> {
+export async function extract(file: File): Promise<string | ArchivePreview> {
   const ext = /\.([a-z]+)$/i.exec(file.name)?.[1].toLowerCase();
   if (!ext || !["txt", "md", "markdown", "json", "pdf", "docx"].includes(ext))
     throw new ImportError("Choose TXT, Markdown, JSON, text PDF or DOCX.");
@@ -60,7 +63,13 @@ export async function extract(file: File): Promise<string> {
         throw new ImportError(
           "Split the text file into smaller parts before importing.",
         );
-      text = ext === "json" ? structured(raw) : raw;
+      if (ext === "json") {
+        const root: unknown = JSON.parse(raw);
+        if (!root || typeof root !== "object") throw Error();
+        const archive = await readArchive(root);
+        if (archive) return archive;
+        text = structured(root);
+      } else text = raw;
     }
     checkLength(text);
     // Allow line endings and tabs but not binary controls or directional overrides.

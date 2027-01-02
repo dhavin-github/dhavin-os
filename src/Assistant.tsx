@@ -1,6 +1,7 @@
 import { useRef, useState } from "react";
 import { approveCard, example, route, type Card } from "./intents";
 import { localProvider } from "./provider";
+import MemoryConversation from "./conversationUI";
 import { local, type Row } from "./records";
 import { uuid, write, type Journal } from "./store";
 import { NutritionDetails } from "./nutrition/details";
@@ -84,6 +85,7 @@ export default function Assistant({
       : "",
   );
   const [busy, lock] = useState(false);
+  const [memories, showMemories] = useState(false);
   const pending = useRef(false);
   const saved = entries.filter((r) => r.data.kind === "Conversation");
   const recent = entries
@@ -178,8 +180,32 @@ export default function Assistant({
       set((old) => old.map((v) => (v.id === t.id ? { ...v, kept } : v)));
     });
   }
+  if (memories && !privateMode && !store.demo)
+    return (
+      <MemoryConversation
+        entries={entries}
+        initial={
+          draft ||
+          (first?.proposals.length === 1 &&
+          first.proposals[0].card.kind === "Unsupported"
+            ? first.question
+            : "")
+        }
+        back={() => showMemories(false)}
+      />
+    );
   return (
     <section className={"assistant" + (turns.length ? " reviewing" : "")}>
+      {!privateMode && !store.demo && (
+        <button
+          type="button"
+          className="sub"
+          disabled={busy}
+          onClick={() => showMemories(true)}
+        >
+          Ask memories
+        </button>
+      )}
       <p className="fine">
         {privateMode
           ? "Read-only. This conversation stays in this dialog. No records, model requests or actions. Close to discard."
@@ -245,8 +271,9 @@ export default function Assistant({
         )}
         {!privateMode && !!draft.trim() && (
           <p className="fine">
-            Optional model: send only this message to the laptop classifier (max
-            1,536 characters). No saved context.
+            Experimental model: send only this message to the laptop classifier
+            (max 1,536 characters). No saved context. Labels can be wrong; only
+            you can approve changes.
           </p>
         )}
       </form>

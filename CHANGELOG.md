@@ -1,5 +1,18 @@
 # Changelog
 
+## Unreleased — Private local cycle
+
+- Verify the pinned offline Qwen and CPU runtime outside Git. Authenticate
+  the model loopback connection. Add source-checked, opt-in memory questions
+  and follow-ups with local fallback; keep action authorization deterministic.
+- Add an optional password-unlocked encrypted profile, verified migration and
+  rotation, auto-lock, all-tab lock and encrypted-only v6 backup and recovery.
+- Review personal-review-draft-1 and Markdown together, retain selected
+  provenance and sensitivity, and block matching source/summary duplicates.
+- Transfer edited local dictation to assistant review without submitting it.
+  Add live synthetic voice, retrieval and permission drills and a separate
+  text-only USB walkthrough. Update the Workbox glob override and lockfile.
+
 ## Unreleased — Local assistant and phone checks
 
 - Review separate actions and ask about local history. Keep exchanges by choice
