@@ -1,6 +1,6 @@
 # Foundation contracts and verification plan
 
-Only synthetic data belongs in this build. One browser profile and origin own one
+Use only synthetic data for development. See [private trial conditions](private-trial.md). One browser profile and origin own one
 local database. The default day boundary is Asia/Kolkata. A day has a civil
 date and optional time, independent of the UTC creation instant.
 

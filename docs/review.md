@@ -1,8 +1,34 @@
 # Verification record
 
-**Ready for synthetic evaluation. Hold real personal use and release.**
+## Private local cycle · 2 January 2027
 
-## Coordinated 3C–3F cycle and requested Today/Week work
+**Conditional local trial only.** The practice profile is plaintext. Use a
+fresh vault and prove backup recovery first. Not suitable as the only copy,
+for an untrusted machine or for release. [Conditions and key choices](private-trial.md).
+
+Base: 9fddf2a (open local-assistant branch). Windows 11, Node 24.13.0, installed
+Chrome, temporary profiles. No personal documents, user browser profiles or
+physical microphones used. All older sections are historical.
+
+| Check | Evidence on this build |
+| --- | --- |
+| Production | TypeScript and Vite passed. 21 Workbox entries. Initial audit: five moderate findings in the build chain; no production findings. Updated the Workbox glob override to 15.0.21 and its lockfile; full npm audit then reported zero known findings. No forced PWA downgrade. |
+| Unit | 105/105 in 13 files, including stale migration, simulated rollback, inaccessible locked reads/writes, damaged ciphertext, multi-tab invalidation, key rotation, protected backup restore, archive links and model boundaries. Benchmark self-test also passed. |
+| Production browser | 61/61 on each of three consecutive runs (1.0, 1.0, 1.3 min), two workers, no skips or retries. Includes live-store migration, rotation, backup mismatch, cross-tab lock, archive review, voice approval, source consent, responsive screens and axe checks. |
+| Independent checks | 10/10 offline with one worker. Separate historical Gate 2 database and backup drill 1/1: old production assets at the same origin, eight matching revisions before/after update and after restore. Service workers blocked for that database-only drill; offline and worker lifecycle tested separately. |
+| At rest | Synthetic marker absent from locked UI, browser web storage, Cache Storage, console and network in the vault drill. Both plaintext tables empty, one encrypted record. Fresh encrypted profile recovered the downloaded backup. No plaintext vault export. Not a forensic disk-erasure test. |
+| Import | [Synthetic paired archive](archive.md): validate dates, classifications, status, provenance and links, avoid exact overlap in either order, compare similar wording, require a vault, preserve edited identity across encrypted restore. Actual files intentionally untested. |
+| Model | [Three benchmark runs, methodology and limitations](models.md). Prompt examples improved exact classification from 1/18 to 11/18; history 3/5. In the real preview 7/8 citation sets matched, one was rejected; 7/7 action/injection probes rejected before memory inference. The independent live Chrome classifier test found 3/5 model refusals but 5/5 application blocks, no unexpected requests and zero revisions. |
+| Voice | Synthetic Windows speech → real Chrome Opus → existing offline Whisper → exact editable text → edited question → selected confirmed source → authenticated Qwen → citation → vault relock. [Owner microphone drill](voice.md). |
+| Network | Production 4173 and text-only 4175 returned 200 on loopback. Model 8199 rejected unauthenticated access (401). Speech check 204 on 4173, both AI bridges and speech disabled (503) on 4175. Separate desktop touch simulation at localhost:4175 (360×780) confirmed speech unavailable and an encrypted test note surviving lock, offline reload and unlock. This was not a physical phone. No firewall change. [USB steps](field-guide.md#galaxy-s23-browser-first-usb-only). |
+
+Independent implementation reviews and tests informed the consent, stale-session,
+archive and recovery checks; they are not an external security audit. Physical
+S23 debugging, touch, airplane-mode cold start, real microphone and general
+recognition quality remain unverified. Browser quotas, old disk remnants,
+unsigned updates, unlocked sessions and long-term key custody remain risks.
+
+## Coordinated 3C–3F cycle and requested Today/Week work (historical)
 
 **27 December 2026 · local Windows 11, Node 24.13.0, installed Chrome, disposable
 browser profiles.** The sections below this one are historical checkpoints,
